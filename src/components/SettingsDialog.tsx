@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Heart, Languages, Monitor, Paintbrush, Volume2 } from 'lucide-react'
+import { Heart, Languages, Monitor, Paintbrush, Volume2, Weight } from 'lucide-react'
 import { useT, type Language } from '../i18n'
 import { heartRateRange, maximumHeartRate, parseProfile, type FillStyle, type Preferences } from '../lib/storage'
 import { Modal } from './Modal'
@@ -13,6 +13,7 @@ export function SettingsDialog({ preferences, onSave, onClose }: { preferences: 
   const [keepAwake, setKeepAwake] = useState(preferences.keepAwake)
   const [fill, setFill] = useState<FillStyle>(preferences.fill)
   const [language, setLanguage] = useState<Language>(preferences.language)
+  const [weightUnit, setWeightUnit] = useState(preferences.weightUnit)
   const [error, setError] = useState('')
   const input = method === 'age' ? age : manual
   const profile = input.trim() ? parseProfile({ method, value: Number(input) }) : null
@@ -22,10 +23,12 @@ export function SettingsDialog({ preferences, onSave, onClose }: { preferences: 
       <form onSubmit={(event) => {
         event.preventDefault()
         if (input.trim() && !profile) { setError(method === 'age' ? text.ageError : text.manualError); return }
-        onSave({ ...preferences, profile, sound, keepAwake, fill, language })
+        onSave({ ...preferences, profile, sound, keepAwake, fill, language, weightUnit })
       }}>
         <h3 className="form-section-title"><Languages size={17} /> {text.language}</h3>
         <div className="segmented-control">{([['ko', '한국어'], ['en', 'English']] as const).map(([value, label]) => <button key={value} type="button" lang={value} aria-pressed={language === value} className={language === value ? 'selected' : ''} onClick={() => setLanguage(value)}>{label}</button>)}</div>
+        <h3 className="form-section-title"><Weight size={17} /> {text.weightUnit}</h3>
+        <div className="segmented-control" role="group" aria-label={text.weightUnit}>{(['kg', 'lb'] as const).map((value) => <button key={value} type="button" aria-pressed={weightUnit === value} className={weightUnit === value ? 'selected' : ''} onClick={() => setWeightUnit(value)}>{value}</button>)}</div>
         <h3 className="form-section-title"><Heart size={17} /> {text.heartSection}</h3>
         <div className="segmented-control"><button type="button" aria-pressed={method === 'age'} className={method === 'age' ? 'selected' : ''} onClick={() => { setMethod('age'); setError('') }}>{text.byAge}</button><button type="button" aria-pressed={method === 'manual'} className={method === 'manual' ? 'selected' : ''} onClick={() => { setMethod('manual'); setError('') }}>{text.byManual}</button></div>
         <label className="field-label" htmlFor="heart-value">{method === 'age' ? text.ageLabel : text.manualLabel}</label>

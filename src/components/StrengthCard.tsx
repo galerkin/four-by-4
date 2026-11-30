@@ -1,14 +1,16 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { Check, ChevronDown, ChevronUp, MoreHorizontal, Pause, Play, RotateCcw, SkipForward, Volume2, VolumeX } from 'lucide-react'
 import { useT } from '../i18n'
 import { compactTime, estimatedStrengthMinutes, formatTime } from '../lib/programs'
 import { newId } from '../lib/ids'
-import { convertWeight, MAX_WEIGHT, nextCursor, prefillSet, SET_COOLDOWN_MS, WEIGHT_STEP, type SetValues, type StrengthAction, type StrengthSession, type WeightUnit, type strengthPosition } from '../lib/strength'
+import { formatWeight } from '../lib/formatWeight'
+import { convertWeight, MAX_WEIGHT, nextCursor, prefillSet, SET_COOLDOWN_MS, WEIGHT_STEP, type Cursor, type SetValues, type StrengthAction, type StrengthSession, type WeightUnit, type strengthPosition } from '../lib/strength'
 import type { WorkoutRecord } from '../lib/timer'
 import { FocusTimer } from './FocusTimer'
 import { Modal } from './Modal'
 import { SetEditor } from './SetEditor'
 import { SetTable } from './SetTable'
+import { SetLogSheet } from './SetLogSheet'
 
 type Command = StrengthAction extends infer A ? A extends StrengthAction ? Omit<A, 'sessionId' | 'now'> : never : never
 
@@ -39,9 +41,16 @@ export function StrengthCard({ session, position, history, unit, now, sound, wak
     setDraftSessionId(session.id)
     setDrafts({})
   }
-  const [sheet, setSheet] = useState<'weight' | 'reps' | 'menu' | 'reset' | 'finishEarly' | null>(null)
+  const [sheet, setSheet] = useState<'weight' | 'reps' | 'menu' | 'reset' | 'finishEarly' | 'log' | null>(null)
+  const [logEdit, setLogEdit] = useState<Cursor | null>(null)
+  const [logFromMenu, setLogFromMenu] = useState(false)
+  const openLog = (slot: Cursor | null, fromMenu = false) => {
+    setLogEdit(slot)
+    setLogFromMenu(fromMenu)
+    setSheet('log')
+  }
   const [wasRunning, setWasRunning] = useState(false)
-  if (!busy && sheet !== null) setSheet(null)
+  if ((idle || (complete && sheet !== 'log')) && sheet !== null) setSheet(null)
   const container = useRef<HTMLElement>(null)
   const more = useRef<HTMLButtonElement>(null)
   const keyboardFocus = useRef(false)
@@ -52,6 +61,22 @@ export function StrengthCard({ session, position, history, unit, now, sound, wak
     }
     previousScreen.current = screen
   }, [screen])
+  const undoButton = useRef<HTMLButtonElement>(null)
+  const previousUndo = useRef(session.undo)
+  const previousUndoButton = useRef<HTMLButtonElement | null>(null)
+  const undoHadFocus = useRef(false)
+  const undoRequested = useRef(false)
+  useLayoutEffect(() => {
+    // Only repair body focus lost from the toast, not a removed pointer-focused rest control.
+    if (previousUndo.current && !session.undo && !sheet && !document.querySelector('dialog[open]')
+      && (document.activeElement === previousUndoButton.current
+        || (document.activeElement === document.body && (undoHadFocus.current || undoRequested.current)))) {
+      container.current?.querySelector<HTMLButtonElement>('[data-primary-action]')?.focus({ preventScroll: true })
+    }
+    if (!session.undo) undoHadFocus.current = false
+    previousUndo.current = session.undo
+    previousUndoButton.current = undoButton.current
+  }, [session.undo, sheet])
 
   const total = session.slots.flat().length
   const done = session.slots.flat().filter((slot) => slot.s === 'done')
@@ -61,20 +86,26 @@ export function StrengthCard({ session, position, history, unit, now, sound, wak
   // UI actions can change meaning without changing their DOM location (even on completion).
   // Use a monotonic clock, not workout time; keep focus and appearance during the lock.
   const previousAction = useRef(primaryAction)
-  const primaryLockUntil = useRef(0)
-  const [primaryLocked, setPrimaryLocked] = useState(false)
+  const [primaryLockUntil, setPrimaryLockUntil] = useState(0)
+  const primaryLocked = primaryLockUntil > 0
   useLayoutEffect(() => {
-    if (previousAction.current === primaryAction) return
+    const changed = previousAction.current !== primaryAction
     previousAction.current = primaryAction
-    primaryLockUntil.current = performance.now() + SET_COOLDOWN_MS
-    setPrimaryLocked(true)
-    const timeout = window.setTimeout(() => setPrimaryLocked(false), SET_COOLDOWN_MS)
+    if (undoRequested.current) {
+      // Undo is a separate control, not a second tap on the changing primary action.
+      undoRequested.current = false
+      setPrimaryLockUntil(0)
+    } else if (changed) setPrimaryLockUntil(performance.now() + SET_COOLDOWN_MS)
+  }, [primaryAction, session.undo])
+  useEffect(() => {
+    if (!primaryLockUntil) return
+    const timeout = window.setTimeout(() => setPrimaryLockUntil(0), Math.max(0, primaryLockUntil - performance.now()))
     return () => window.clearTimeout(timeout)
-  }, [primaryAction])
+  }, [primaryLockUntil])
   const cooling = screen === 'set' && !paused && pending && session.cooldownUntil !== null && now < session.cooldownUntil
   const send = (command: Command) => onAction({ ...command, sessionId: session.id, now: Date.now() })
   const runPrimary = () => {
-    if (performance.now() < primaryLockUntil.current || cooling) return
+    if (performance.now() < primaryLockUntil || cooling) return
     if (primaryAction === 'start') send({ type: 'start', id: newId('strength-') })
     else if (primaryAction === 'reset' || primaryAction === 'resume' || primaryAction === 'skipRest') send({ type: primaryAction })
     else if (primaryAction === 'goTo') {
@@ -92,12 +123,20 @@ export function StrengthCard({ session, position, history, unit, now, sound, wak
     setSheet(null)
   }
   const weightText = (weight: number | null, load = exercise.load, weightUnit: WeightUnit = unit, withUnit = true): string =>
-    weight === null ? '—' : weight === 0 && load === 'added' ? tx.bodyweight : `${load === 'added' && weight > 0 ? '+' : ''}${weight}${withUnit ? weightUnit : ''}`
+    formatWeight(weight, load, withUnit ? weightUnit : '', tx.bodyweight)
   const previous = prefill.previous
   const converted = previous && previous.unit !== unit && !(exercise.load === 'added' && previous.weight === 0)
     ? convertWeight(previous.weight, previous.unit, unit) : null
   const logLabel = paused ? text.timer.resume : !pending ? tx.nextPending : pendingCount === 1 ? tx.logFinish
     : exercise.restSeconds === 0 ? tx.log : tx.logRest(compactTime(formatTime(exercise.restSeconds)))
+  const undoExercise = session.undo ? program.exercises[session.undo.slot.exercise].name : ''
+  const undoText = session.undo ? `${undoExercise} ${(session.slots[session.undo.slot.exercise][session.undo.slot.set].s === 'skipped' ? tx.skippedSet : tx.loggedSet)(session.undo.slot.set + 1)}` : ''
+  const undo = <div className="strength-undo-space">
+    {session.undo && <div className="strength-undo-toast">
+      <span>{undoText}</span>
+      <button ref={undoButton} aria-label={tx.undoSet(undoExercise, session.undo.slot.set + 1)} onClick={() => { undoRequested.current = true; send({ type: 'undo' }) }}>{tx.undo}</button>
+    </div>}
+  </div>
   const controls = <PrimaryControls paused={paused} rest={screen === 'rest'} label={screen === 'rest' ? tx.skipRest : logLabel}
     locked={primaryLocked || cooling} onPrimary={runPrimary} onToggle={() => send({ type: paused ? 'resume' : 'pause' })}
     more={more} screen={screen} menuOpen={sheet === 'menu'} onMenu={() => setSheet('menu')} />
@@ -114,12 +153,20 @@ export function StrengthCard({ session, position, history, unit, now, sound, wak
   }, [screen, session.id, session.lastRestEnded, cursor.exercise, cursor.set, paused])
   const previousDisabled = paused || screen === 'rest' || cursor.exercise === 0
   const nextDisabled = paused || screen === 'rest' || cursor.exercise === program.exercises.length - 1
+  const status = complete ? tx.done : paused ? text.timer.statusPaused : screen === 'rest' ? tx.restDuration(compactTime(formatTime(session.rest!.totalMs / 1000)))
+    : busy ? announceRestEnded ? tx.restEnded(exercise.name, cursor.set + 1) : tx.setStatus(exercise.name, cursor.set + 1) : text.timer.statusIdle
 
   return <section ref={container} className={`timer-card strength-card strength-${screen} ${screen === 'rest' ? 'phase-recovery' : screen === 'set' ? 'phase-work' : complete ? 'timer-complete' : ''} ${wakeWarning ? 'has-wake-warning' : ''}`} aria-label={tx.region}
     onPointerDownCapture={() => { keyboardFocus.current = false }}
     onKeyDownCapture={(event) => { if (['Tab', 'Enter', ' '].includes(event.key)) keyboardFocus.current = true }}
-    onFocusCapture={(event) => { if (event.target.matches(':focus-visible')) keyboardFocus.current = true }}
-    onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) keyboardFocus.current = false }}>
+    onFocusCapture={(event) => {
+      undoHadFocus.current = event.target === undoButton.current
+      if (event.target.matches(':focus-visible')) keyboardFocus.current = true
+    }}
+    onBlurCapture={(event) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) keyboardFocus.current = false
+      if (event.relatedTarget) undoHadFocus.current = false
+    }}>
     <div className="timer-toolbar strength-toolbar">
       {busy ? <>
         <strong><span className="sr-only">{tx.exerciseContext} </span>{cursor.exercise + 1}/{program.exercises.length}</strong>
@@ -147,7 +194,7 @@ export function StrengthCard({ session, position, history, unit, now, sound, wak
         </div>
         <SetTable slots={slots} current={cursor.set} target={tx.repsRange(exercise.reps.min, exercise.reps.max)}
           plannedWeights={slots.map((_, set) => weightText((drafts[slotKey(set)] ?? prefillSet(session, { ...cursor, set }, history, unit)).weight))}
-          formatWeight={(slot) => weightText(slot.weight, exercise.load, slot.unit)} />
+          load={exercise.load} onEdit={(set) => openLog({ exercise: cursor.exercise, set })} />
       </div>
       {pending ? <div className="set-inputs">
         <InputCard label={tx.weight} value={weightText(values.weight, exercise.load, unit, false)} unit={unit}
@@ -160,16 +207,19 @@ export function StrengthCard({ session, position, history, unit, now, sound, wak
           onStep={(direction) => setValues({ ...values, reps: Math.min(100, Math.max(1, values.reps + direction)) })} />
       </div> : <div className="set-inputs finished-exercise"><Check size={36} /><p>{tx.exerciseDone}</p></div>}
       <p className="strength-previous">{previous ? tx.previous(`${weightText(previous.weight, exercise.load, previous.unit)} × ${previous.reps}`) + (converted !== null ? tx.converted(weightText(converted)) : '') : tx.noPrevious}</p>
-      <div className="strength-undo-space" aria-hidden="true" />
+      {undo}
       {controls}
     </>}
     {screen === 'rest' && <RestPanel session={session} remainingSeconds={position.remainingSeconds} onAction={send}
       next={tx.next(session.rest?.exercise !== cursor.exercise ? exercise.name : '', cursor.set + 1, exercise.sets,
         `${prefill.weight === null ? '' : `${weightText(prefill.weight)} × `}${tx.repsRange(exercise.reps.min, exercise.reps.max)}`)}>
+      {undo}
       {controls}
     </RestPanel>}
-    {complete && <CompletionPanel activeMs={position.activeMs} total={total} done={done.length} reps={done.reduce((sum, slot) => sum + slot.reps, 0)} locked={primaryLocked} onReset={runPrimary} />}
-    <p className="sr-only" role="status">{complete ? tx.done : paused ? text.timer.statusPaused : screen === 'rest' ? tx.rest : busy ? announceRestEnded ? tx.restEnded(exercise.name, cursor.set + 1) : tx.setStatus(exercise.name, cursor.set + 1) : text.timer.statusIdle}</p>
+    {complete && <CompletionPanel activeMs={position.activeMs} total={total} done={done.length} reps={done.reduce((sum, slot) => sum + slot.reps, 0)} locked={primaryLocked} onReset={runPrimary} onViewLog={() => openLog(null)}>{undo}</CompletionPanel>}
+    <p className="sr-only" role="status">{undoText ? `${undoText}. ${status}` : status}</p>
+    {sheet === 'log' && <SetLogSheet session={session} history={history} unit={unit} initialEdit={logEdit} returnFocusTo={logFromMenu ? more : undefined}
+      onSave={(slot, values) => send({ type: 'recordSlot', slot, values, weightUnit: unit })} onClose={closeSheet} />}
     {(sheet === 'weight' || sheet === 'reps') && <SetEditor field={sheet} values={values} onSave={(value) => { setValues(value); setSheet(null) }} onClose={closeSheet} />}
     {sheet === 'menu' && <Modal className="strength-modal" key="menu" title={tx.more} onClose={closeSheet} returnFocusTo={more}>
       <div className="strength-menu" role="menu" aria-label={tx.more} onKeyDown={(event) => {
@@ -178,6 +228,7 @@ export function StrengthCard({ session, position, history, unit, now, sound, wak
         const target = event.key === 'ArrowDown' ? (index + 1) % buttons.length : event.key === 'ArrowUp' ? (index - 1 + buttons.length) % buttons.length : event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : -1
         if (target >= 0) { event.preventDefault(); buttons[target]?.focus() }
       }}>
+        <button role="menuitem" onClick={() => openLog(null, true)}>{tx.viewLog}</button>
         {screen === 'set' && pending && <button role="menuitem" disabled={paused} onClick={() => { send({ type: 'skipSet', expect: cursor }); setSheet(null) }}>{tx.skipSet}</button>}
         <button role="menuitem" onClick={() => confirm('finishEarly')}>{tx.finish}</button>
         <button role="menuitem" onClick={() => confirm('reset')}>{text.timer.restart}</button>
@@ -239,13 +290,12 @@ function RestPanel({ session, remainingSeconds, next, onAction, children }: {
       <button onClick={() => onAction({ type: 'adjustRest', deltaSeconds: -15 })}>{tx.minusRest}</button>
       <button aria-disabled={atLimit} onClick={() => { if (!atLimit) onAction({ type: 'adjustRest', deltaSeconds: 15 }) }}>{tx.plusRest}</button>
     </div>
-    <div className="strength-undo-space" aria-hidden="true" />
     {children}
   </>
 }
 
-function CompletionPanel({ activeMs, total, done, reps, locked, onReset }: {
-  activeMs: number; total: number; done: number; reps: number; locked: boolean; onReset: () => void
+function CompletionPanel({ activeMs, total, done, reps, locked, onReset, onViewLog, children }: {
+  activeMs: number; total: number; done: number; reps: number; locked: boolean; onReset: () => void; onViewLog: () => void; children: ReactNode
 }) {
   const text = useT()
   const tx = text.strength
@@ -256,7 +306,8 @@ function CompletionPanel({ activeMs, total, done, reps, locked, onReset }: {
       <div><dt>{tx.totalSets}</dt><dd>{done}/{total}</dd></div>
       <div><dt>{tx.totalReps}</dt><dd>{reps}</dd></div>
     </dl>
-    <div className="strength-undo-space" aria-hidden="true" />
+    <button className="secondary-button strength-view-log" onClick={onViewLog}>{tx.editLog}</button>
+    {children}
     <button className="start-button" data-primary-action aria-disabled={locked || undefined} onClick={onReset}><RotateCcw size={21} />{text.timer.again}</button>
   </>
 }

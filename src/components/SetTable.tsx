@@ -2,10 +2,12 @@ import { useLayoutEffect, useRef } from 'react'
 import { Check } from 'lucide-react'
 import { useT } from '../i18n'
 import type { SetEntry } from '../lib/strength'
+import type { StrengthExercise } from '../lib/programs'
+import { formatWeight } from '../lib/formatWeight'
 
-export function SetTable({ slots, current, target, plannedWeights, formatWeight }: {
-  slots: SetEntry[]; current: number; target: string; plannedWeights: string[]
-  formatWeight: (slot: Extract<SetEntry, { s: 'done' }>) => string
+export function SetTable({ slots, current, target, plannedWeights, load, onEdit }: {
+  slots: SetEntry[]; current: number; target: string; plannedWeights: string[]; onEdit: (set: number) => void
+  load: StrengthExercise['load']
 }) {
   const text = useT().strength
   const ref = useRef<HTMLDivElement>(null)
@@ -25,7 +27,7 @@ export function SetTable({ slots, current, target, plannedWeights, formatWeight 
           <span className="set-marker">{slot.s === 'done' ? <Check size={16} aria-hidden="true" /> : null}{index + 1}</span>
           {index === current && slot.s === 'pending' && <span className="set-current"><span aria-hidden="true">▶ </span>{text.current}</span>}
         </th>
-        {slot.s === 'done' ? <><td>{text.repsValue(slot.reps)}</td><td>{formatWeight(slot)}</td></>
+        {slot.s === 'done' ? <><td>{text.repsValue(slot.reps)}</td><td><div className="set-record-value"><span>{formatWeight(slot.weight, load, slot.unit, text.bodyweight)}</span><button className="set-row-edit" aria-label={text.editSet(index + 1)} onClick={() => onEdit(index)}>{text.edit}</button></div></td></>
           : slot.s === 'skipped' ? <td colSpan={2}>{text.skipped}</td>
           : <><td>{target}</td><td>{plannedWeights[index]}</td></>}
       </tr>)}</tbody>
