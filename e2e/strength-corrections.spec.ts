@@ -313,7 +313,7 @@ test('Day 1 previous values prefill again, kg→lb converts, and done edits reta
   await close(page)
   await setUnit(page, 'lb')
   await page.getByRole('button', { name: '기록 보기·수정' }).click()
-  await dialog(page).getByRole('button', { name: '바벨 오버헤드 프레스 1세트 수정', exact: true }).click()
+  await dialog(page).getByRole('button', { name: 'Barbell Overhead Press 1세트 수정', exact: true }).click()
   await expect(dialog(page).getByLabel('무게 (kg)', { exact: true })).toHaveValue('40')
   await saveInline(page, '501', '7')
   await expect(dialog(page).getByRole('alert')).toContainText('500kg')

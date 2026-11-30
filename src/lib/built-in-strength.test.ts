@@ -2,38 +2,38 @@ import { afterEach, describe, expect, expectTypeOf, it } from 'vitest'
 import { DICTIONARIES, setLanguage } from '../i18n'
 import { BUILT_IN_PROGRAMS, BUILT_IN_STRENGTH_PROGRAMS, estimatedStrengthMinutes, estimatedStrengthSeconds, isBuiltInId, localizeProgram, NORWEGIAN_PROGRAM, parseProgram, type IntervalProgram, type StrengthExercise, type StrengthProgram } from './programs'
 
-// Independent fixtures from plan §2: id, English/Korean name, sets, reps, rest, load, side.
+// Independent fixtures from plan §2: id, English name, name shown in Korean mode (also English), sets, reps, rest, load, side.
 type ExerciseFixture = [string, string, string, number, number, number, number, StrengthExercise['load'], StrengthExercise['side']?]
 const fixtures: ExerciseFixture[][] = [
   [
-    ['d1-ohp', 'Barbell Overhead Press', '바벨 오버헤드 프레스', 3, 6, 8, 150, 'total'],
-    ['d1-pullup', 'Weighted Pull-up', '중량 풀업', 3, 6, 8, 150, 'added'],
-    ['d1-dip', 'Parallel Bar Dip', '평행봉 딥스', 3, 8, 10, 120, 'added'],
-    ['d1-lat-raise', 'Machine Lateral Raise', '머신 레터럴 레이즈', 3, 12, 15, 90, 'total'],
-    ['d1-oh-tri', 'Cable Overhead Triceps Extension', '케이블 오버헤드 트라이셉스 익스텐션', 3, 10, 12, 90, 'total'],
-    ['d1-preacher', 'EZ-Bar Preacher Curl', 'EZ바 프리처 컬', 3, 10, 12, 90, 'total'],
+    ['d1-ohp', 'Barbell Overhead Press', 'Barbell Overhead Press', 3, 6, 8, 150, 'total'],
+    ['d1-pullup', 'Weighted Pull-up', 'Weighted Pull-up', 3, 6, 8, 150, 'added'],
+    ['d1-dip', 'Parallel Bar Dip', 'Parallel Bar Dip', 3, 8, 10, 120, 'added'],
+    ['d1-lat-raise', 'Machine Lateral Raise', 'Machine Lateral Raise', 3, 12, 15, 90, 'total'],
+    ['d1-oh-tri', 'Cable Overhead Triceps Extension', 'Cable Overhead Triceps Extension', 3, 10, 12, 90, 'total'],
+    ['d1-preacher', 'EZ-Bar Preacher Curl', 'EZ-Bar Preacher Curl', 3, 10, 12, 90, 'total'],
   ],
   [
-    ['d2-bss', 'Bulgarian Split Squat', '불가리안 스플릿 스쿼트', 3, 8, 10, 120, 'perHand', 'leg'],
-    ['d2-hyperext', 'Weighted Hyperextension', '중량 백 익스텐션', 3, 10, 12, 120, 'added'],
-    ['d2-leg-ext', 'Leg Extension', '레그 익스텐션', 3, 10, 15, 90, 'total'],
-    ['d2-calf', 'Smith Machine Calf Raise', '스미스 머신 카프 레이즈', 4, 10, 15, 60, 'total'],
-    ['d2-rev-crunch', 'Reverse Incline Crunch', '리버스 인클라인 크런치', 3, 10, 15, 60, 'added'],
+    ['d2-bss', 'Bulgarian Split Squat', 'Bulgarian Split Squat', 3, 8, 10, 120, 'perHand', 'leg'],
+    ['d2-hyperext', 'Weighted Hyperextension', 'Weighted Hyperextension', 3, 10, 12, 120, 'added'],
+    ['d2-leg-ext', 'Leg Extension', 'Leg Extension', 3, 10, 15, 90, 'total'],
+    ['d2-calf', 'Smith Machine Calf Raise', 'Smith Machine Calf Raise', 4, 10, 15, 60, 'total'],
+    ['d2-rev-crunch', 'Reverse Incline Crunch', 'Reverse Incline Crunch', 3, 10, 15, 60, 'added'],
   ],
   [
-    ['d3-lying-raise', 'Lying Cable Lateral Raise', '라잉 케이블 레터럴 레이즈', 4, 12, 15, 60, 'total', 'arm'],
-    ['d3-row', 'Plate-Loaded Row (Flat)', '플레이트 로디드 로우 (플랫)', 3, 8, 10, 120, 'total'],
-    ['d3-incline', 'Incline Dumbbell Press', '인클라인 덤벨 프레스', 3, 8, 10, 150, 'perHand'],
-    ['d3-incline-curl', 'Seated Incline Dumbbell Curl', '인클라인 덤벨 컬', 3, 10, 12, 90, 'perHand'],
-    ['d3-lying-tri', 'Lying Dumbbell Triceps Extension', '라잉 덤벨 트라이셉스 익스텐션', 3, 10, 12, 90, 'perHand'],
+    ['d3-lying-raise', 'Lying Cable Lateral Raise', 'Lying Cable Lateral Raise', 4, 12, 15, 60, 'total', 'arm'],
+    ['d3-row', 'Plate-Loaded Row (Flat)', 'Plate-Loaded Row (Flat)', 3, 8, 10, 120, 'total'],
+    ['d3-incline', 'Incline Dumbbell Press', 'Incline Dumbbell Press', 3, 8, 10, 150, 'perHand'],
+    ['d3-incline-curl', 'Seated Incline Dumbbell Curl', 'Seated Incline Dumbbell Curl', 3, 10, 12, 90, 'perHand'],
+    ['d3-lying-tri', 'Lying Dumbbell Triceps Extension', 'Lying Dumbbell Triceps Extension', 3, 10, 12, 90, 'perHand'],
   ],
   [
-    ['d4-pendulum', 'Pendulum Squat', '펜듈럼 스쿼트', 4, 8, 10, 150, 'total'],
-    ['d4-leg-curl', 'Seated Leg Curl', '시티드 레그 컬', 3, 10, 12, 90, 'total'],
-    ['d4-pulldown', 'Cable Straight-Arm Pulldown', '케이블 스트레이트 암 풀다운', 3, 12, 15, 90, 'total'],
-    ['d4-hammer', 'Dumbbell Hammer Curl', '덤벨 해머 컬', 3, 10, 12, 90, 'perHand'],
-    ['d4-rope', 'Cable Rope Triceps Extension', '케이블 로프 트라이셉스 익스텐션', 3, 10, 12, 90, 'total'],
-    ['d4-cable-crunch', 'Kneeling Cable Crunch', '니링 케이블 크런치', 3, 10, 15, 60, 'total'],
+    ['d4-pendulum', 'Pendulum Squat', 'Pendulum Squat', 4, 8, 10, 150, 'total'],
+    ['d4-leg-curl', 'Seated Leg Curl', 'Seated Leg Curl', 3, 10, 12, 90, 'total'],
+    ['d4-pulldown', 'Cable Straight-Arm Pulldown', 'Cable Straight-Arm Pulldown', 3, 12, 15, 90, 'total'],
+    ['d4-hammer', 'Dumbbell Hammer Curl', 'Dumbbell Hammer Curl', 3, 10, 12, 90, 'perHand'],
+    ['d4-rope', 'Cable Rope Triceps Extension', 'Cable Rope Triceps Extension', 3, 10, 12, 90, 'total'],
+    ['d4-cable-crunch', 'Kneeling Cable Crunch', 'Kneeling Cable Crunch', 3, 10, 15, 60, 'total'],
   ],
 ]
 const routines = BUILT_IN_PROGRAMS.filter((program) => program.kind === 'strength')
@@ -141,6 +141,16 @@ describe('fixed strength duration estimates', () => {
     const exercise = { ...routines[0].exercises[0], side, sets: 2, restSeconds: 0 }
     expect(estimatedStrengthSeconds({ ...routines[0], exercises: [exercise] })).toBe(180)
     expect(estimatedStrengthSeconds({ ...routines[0], exercises: [{ ...exercise, restSeconds: 120 }] })).toBe(300)
+  })
+})
+
+describe('exercise names', () => {
+  it('shows built-in exercise names in English in both languages; cues stay localized', () => {
+    expect(DICTIONARIES.ko.builtInStrength.exercises['d1-ohp'].name).toBe('Barbell Overhead Press')
+    for (const [id, exercise] of Object.entries(DICTIONARIES.ko.builtInStrength.exercises)) {
+      expect(exercise.name).toBe(DICTIONARIES.en.builtInStrength.exercises[id as keyof typeof DICTIONARIES.en.builtInStrength.exercises].name)
+      expect(exercise.name).not.toMatch(/[가-힣]/)
+    }
   })
 })
 

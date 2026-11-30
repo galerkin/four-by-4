@@ -137,7 +137,7 @@ test('set → rest → next set uses steppers, colors, fill, next values and a t
   await expect(primary(page)).not.toBeFocused()
   for (const button of await page.locator('.strength-controls > button').all()) await expect(button).toHaveCSS('background-color', 'rgb(52, 55, 60)')
   await page.getByRole('button', { name: '다음 운동', exact: true }).click()
-  await expect(page.locator('.strength-card [role="status"]')).toHaveText('중량 풀업 1세트')
+  await expect(page.locator('.strength-card [role="status"]')).toHaveText('Weighted Pull-up 1세트')
 })
 
 test('Tab then Enter on Skip rest moves keyboard focus to the new main button', async ({ page }) => {

@@ -78,6 +78,8 @@
 | `d4-rope` | Cable Rope Extension | Cable Rope Triceps Extension / 케이블 로프 트라이셉스 익스텐션 | 3 | 10–12 | 1:30 | I·total |
 | `d4-cable-crunch` | Kneeling Cable Crunch | Kneeling Cable Crunch / 니링 케이블 크런치 | 3 | 10–15 | 1:00 | I·total |
 
+**변경(R1 배포 후, 사용자 요청):** 운동 이름은 한국어 화면에서도 **영어 표시 이름**을 쓴다(위 표의 en 이름, `src/i18n/exerciseNames.ts` 한 곳에서 관리). 안내 문구·루틴 이름은 계속 현지화.
+
 **총 22개 운동**(6+5+5+6), 세트 합계 Day 1 18 · Day 2 16 · Day 3 16 · Day 4 19.
 
 **예상 시간 산식(고정):** `Σ(세트 수 × 45초) + Σ(각 세트 뒤 휴식)`. 휴식은 **방금 끝낸 운동의 `restSeconds`**를 쓰고, 루틴의 맨 마지막 세트 뒤에는 없다. 편측 운동은 세트당 90초로 계산. 분 단위 반올림해 “약 N분”으로 표시. 결과값을 단위 테스트로 고정한다(예: Day 1 = 18×45 + 1,980 = 2,790초 → 약 47분).
