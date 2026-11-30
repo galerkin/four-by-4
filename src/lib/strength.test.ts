@@ -104,7 +104,14 @@ describe('strength session engine', () => {
     p.exercises.push({ ...p.exercises[0], id: 'next', restSeconds: 60 })
     const session = log(act(createStrengthSession(p), { type: 'start', id: 'one' }))
     expect(session.cursor).toEqual({ exercise: 1, set: 0 })
-    expect(session.rest?.totalMs).toBe(30000)
+    expect(session.rest).toEqual({ exercise: 0, totalMs: 30000, elapsedMs: 0 })
+    expect(roundTrip(session)?.rest).toEqual(session.rest)
+    // Timestamps may tie or later edits may change them: the rest source is explicit.
+    const edited = act(session, { type: 'recordSlot', slot: { exercise: 0, set: 0 }, values, weightUnit: 'kg' }, T + 1000)
+    expect(edited.rest?.exercise).toBe(0)
+    for (const exercise of [undefined, null, -1, 0.5, 2, '0']) {
+      expect(parseStrengthSession({ ...serializeStrength(session), rest: { ...session.rest, exercise } })).toBeNull()
+    }
   })
   it('display clock is pure and ordinary ticks preserve identity', () => {
     const session = running()
@@ -158,13 +165,13 @@ describe('strength session engine', () => {
   })
   it('rest adjustments settle elapsed time, clamp to ten minutes and can end paused rests', () => {
     let rest = act(log(running(600)), { type: 'adjustRest', deltaSeconds: 15 }, T + 1000)
-    expect(rest.rest).toEqual({ totalMs: 600000, elapsedMs: 1000 })
+    expect(rest.rest).toEqual({ exercise: 0, totalMs: 600000, elapsedMs: 1000 })
     rest = act(log(running(15)), { type: 'adjustRest', deltaSeconds: -15 }, T + 1000)
     expect(rest).toMatchObject({ phase: 'set', activeMs: 1000, cooldownUntil: T + 1600, lastRestEnded: { cause: 'adjusted' } })
     expect(log(rest, T + 1599).slots).toBe(rest.slots)
     const paused = act(log(running()), { type: 'pause' }, T + 2000)
     const extended = act(paused, { type: 'adjustRest', deltaSeconds: 15 }, T + 5000)
-    expect(extended.rest).toEqual({ totalMs: 30000, elapsedMs: 2000 })
+    expect(extended.rest).toEqual({ exercise: 0, totalMs: 30000, elapsedMs: 2000 })
     const skipped = act(extended, { type: 'skipRest' }, T + 6000)
     expect(skipped).toMatchObject({ status: 'paused', phase: 'set', activeMs: 2000, cooldownUntil: T + 6600 })
     const adjusted = act(act(extended, { type: 'adjustRest', deltaSeconds: -15 }), { type: 'adjustRest', deltaSeconds: -15 })

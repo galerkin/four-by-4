@@ -2,10 +2,10 @@ import { ArrowRight, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { useT } from '../i18n'
 
-export function BenefitCard({ stepIndex, norwegian, onGuide }: { stepIndex: number; norwegian: boolean; onGuide: () => void }) {
+export function BenefitCard({ stepIndex, norwegian, strength, onGuide }: { stepIndex: number; norwegian: boolean; strength: boolean; onGuide: () => void }) {
   const text = useT().benefit
   const [offset, setOffset] = useState(0)
-  const items = norwegian ? text.tips : text.generalTips
+  const items = strength ? text.strengthTips : norwegian ? text.tips : text.generalTips
   const tip = items[(stepIndex + offset) % items.length]
   return (
     <aside className="benefit-card light-card" aria-label={text.label}>

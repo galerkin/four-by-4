@@ -639,7 +639,7 @@ button.stage-goal { min-height: 44px; }
    Everything else (today's order, tips, guide links) starts below the fold. */
 @media (max-width: 800px) {
   .app-shell { --header-h: 60px; }
-  .timer-card { min-height: calc(100svh - env(safe-area-inset-top) - var(--header-h) - 2px); padding-bottom: max(14px, env(safe-area-inset-bottom)); transition: min-height .35s ease; }
+  .timer-card { min-height: calc(100svh - env(safe-area-inset-top) - var(--header-h) - 52px - 2px); padding-bottom: max(14px, env(safe-area-inset-bottom)); transition: min-height .35s ease; }
   .app-shell.is-working .timer-card { min-height: calc(100svh - env(safe-area-inset-top) - 2px); padding-top: 10px; }
   .timer-card .stage-panel { justify-content: center; }
   .dashboard > .program-overview { margin-top: 18px; }
@@ -651,7 +651,7 @@ button.stage-goal { min-height: 44px; }
 /* Focus mode (running or paused): a giant countdown, the phase bar, next step and controls only. */
 .timer-card.is-focus .stage-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
 .focus-timer { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: visible; }
-.timer-card.is-focus .timer-number.focus-digits { display: flex; align-items: center; justify-content: center; margin: 0; font-family: 'Oswald Variable', 'Manrope Variable', sans-serif; font-weight: 600; letter-spacing: 0; line-height: .82; transform-origin: center; white-space: nowrap; }
+.timer-card .timer-number.focus-digits { display: flex; align-items: center; justify-content: center; margin: 0; font-family: 'Oswald Variable', 'Manrope Variable', sans-serif; font-weight: 600; letter-spacing: 0; line-height: .82; transform-origin: center; white-space: nowrap; }
 .focus-digits .digit, .focus-digits .colon { display: inline-block; text-align: center; }
 .focus-digits .digit { width: .55em; }
 .focus-digits .colon { width: .27em; }
@@ -682,4 +682,129 @@ html[data-bg][data-phase='done'] body::after { display: none; }
   .app-shell.is-working .timer-card.is-focus .stage-panel { grid-column: 1; grid-row: 1 / 4; }
   .app-shell.is-working .timer-card.is-focus .timer-next { grid-column: 2; grid-row: 2; align-self: end; margin: 0 0 14px; }
   .app-shell.is-working .timer-card.is-focus .timer-controls { grid-column: 2; grid-row: 3; }
+}
+
+/* Strength shares the timer card shell, colors and neutral controls, not the interval grid. */
+.program-chips { display: flex; align-items: center; gap: 8px; height: 52px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.program-chips::-webkit-scrollbar { display: none; }
+.program-chips button { flex: 0 0 auto; min-height: 44px; padding: 8px 12px; border-radius: 24px; font-size: 15px; font-weight: 700; background: rgb(255 255 255 / .9); color: #111513; }
+.program-chips button[aria-pressed='true'] { background: #34373c; color: white; }
+.program-chips button:focus-visible { outline-offset: -3px; outline-color: #111513; }
+.program-chips button[aria-pressed='true']:focus-visible { outline-color: white; }
+/* Respect the layout viewport including a reserved desktop scrollbar at 320px. */
+body:has(.strength-card) { min-width: 0; }
+.strength-card { min-width: 0; gap: 8px; display: flex; flex-direction: column; }
+.strength-card :focus-visible, .strength-modal :focus-visible { outline-color: #111513; }
+.strength-modal :is(.field-label, .field-help, .form-error, .confirmation-copy, .confirmation-actions button, .modal-heading p),
+.library-strength :is(.library-select small, .library-select strong, .library-select > span > span, .library-description, .library-symbol.custom),
+.strength-editing-note { font-size: 15px; }
+.strength-card .strength-toolbar { min-height: 44px; margin: 0; flex: 0 0 auto; justify-content: space-between; }
+.strength-toolbar > strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+.strength-toolbar .program-picker strong { font-size: 18px; }
+.exercise-navigation { display: flex; gap: 4px; margin-left: auto; margin-right: auto; background: rgb(255 255 255 / .9); color: #111513; border-radius: 12px; }
+.strength-summary { font-size: 18px; line-height: 1.5; min-height: 48px; display: flex; align-items: center; }
+.strength-exercises { list-style: none; padding: 0 8px 0 0; margin: 0; overflow: auto; overscroll-behavior: contain; max-height: min(60vh, 520px); scrollbar-width: thin; background: rgb(255 255 255 / .9); border-radius: 12px; }
+.strength-exercises li { min-height: 52px; padding: 6px 12px; border-bottom: 1px solid #d8ddd9; }
+.strength-exercises li:last-child { border-bottom: 0; }
+.strength-exercises strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: 15px; line-height: 20px; }
+.strength-exercises li > span { display: block; font-size: 15px; line-height: 20px; }
+.strength-card .timer-warning { font-size: 15px; margin: 0; }
+.strength-card .start-button { flex: none; min-height: 64px; }
+.strength-start { margin-top: auto; }
+.strength-set-details { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
+.strength-exercise-heading { flex: none; }
+.strength-exercise-heading h2 { font-size: clamp(26px, 7vw, 30px); line-height: 1.2; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.strength-exercise-heading p { font-size: 15px; line-height: 20px; margin-top: 6px; border-radius: 8px; padding: 2px 8px; background: rgb(255 255 255 / .9); color: #111513; }
+.set-table { flex: 1; min-height: 96px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; border-radius: 12px; background: rgb(255 255 255 / .9); color: #111513; }
+.set-table table { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+.set-table thead { position: sticky; top: 0; z-index: 1; background: #f3f5f3; font-size: 15px; }
+.set-table th, .set-table td { text-align: center; padding: 0 8px; }
+.set-table thead tr { height: 28px; }
+.set-table tbody tr { height: 48px; border-top: 1px solid #d8ddd9; }
+.set-table tr[aria-current='true'] { outline: 2px solid #34373c; outline-offset: -2px; }
+.set-marker { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 32px; height: 32px; padding: 0 5px; border: 1px solid #34373c; border-radius: 20px; font-weight: 700; }
+.set-current { display: inline-block; margin-left: 4px; font-size: 15px; font-weight: 600; }
+.slot-done .set-marker { background: #34373c; color: white; }
+.slot-skipped .set-marker { background: repeating-linear-gradient(135deg, transparent 0 5px, #c3c9c5 5px 8px); }
+.set-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; flex: 0 0 auto; }
+.set-input-card { min-width: 0; min-height: 140px; padding: 8px; border-radius: 14px; background: rgb(255 255 255 / .9); color: #111513; text-align: center; container-type: inline-size; }
+.set-input-label { display: block; font-size: 15px; line-height: 20px; }
+.set-value { display: flex; justify-content: center; align-items: center; width: 100%; height: 68px; padding: 0; background: none; color: #111513; font-family: 'Oswald Variable', sans-serif; font-size: clamp(20px, calc(100cqw / var(--number-ems)), 64px); font-weight: 600; line-height: 1; white-space: nowrap; }
+.set-value > span { flex-shrink: 0; display: inline-block; text-align: center; }
+.set-value.text-value { font-family: inherit; font-size: clamp(15px, 4.5vw, 22px); }
+.set-input-unit { display: block; font-size: 15px; line-height: 18px; }
+.set-steppers { display: flex; justify-content: space-between; gap: 4px; }
+.set-steppers button { width: 44px; height: 44px; border-radius: 10px; background: #34373c; color: white; font-size: 24px; line-height: 1; }
+.set-steppers button[aria-disabled='true'], .rest-adjust button[aria-disabled='true'], .exercise-navigation button[aria-disabled='true'] { opacity: .43; cursor: not-allowed; }
+.finished-exercise { min-height: 140px; display: flex; align-items: center; justify-content: center; background: rgb(255 255 255 / .9); border-radius: 14px; }
+.strength-previous { font-size: 15px; flex: none; min-height: 24px; line-height: 24px; background: rgb(255 255 255 / .9); color: #111513; padding: 0 8px; border-radius: 8px; }
+.strength-undo-space { height: 48px; flex: 0 0 48px; }
+.strength-card .strength-controls { position: sticky; bottom: max(4px, env(safe-area-inset-bottom)); z-index: 2; gap: 8px; margin-top: 0; flex: 0 0 auto; }
+.strength-controls .secondary-control { width: 44px; }
+.strength-controls .start-button { min-width: 0; flex: 1; font-size: 15px; line-height: 1.4; padding: 8px; gap: 6px; }
+.strength-controls .start-button svg { width: 18px; }
+.strength-card.strength-rest .strength-next { font-size: 16px; line-height: 1.5; margin: 0; padding: 12px; background: rgb(255 255 255 / .9); color: #111513; overflow-wrap: anywhere; }
+.strength-rest .stage-panel { flex: 1; min-height: 0; }
+/* Keep the fitted numeral out of flex sizing: its transformed line box must not grow the panel. */
+.strength-rest .focus-timer { position: relative; overflow: hidden; }
+.strength-rest .focus-digits { position: absolute; }
+.strength-rest .stage-segments { margin-top: 22px; flex: none; }
+.strength-rest .stage-segments > span, .strength-rest .stage-segments i { height: 10px; }
+.rest-adjust { display: flex; justify-content: center; align-items: center; gap: 12px; min-height: 52px; flex: 0 0 auto; }
+.rest-adjust button { min-height: 44px; padding: 8px 20px; background: #34373c; color: white; border-radius: 24px; font-weight: 650; }
+.strength-menu { display: flex; flex-direction: column; gap: 8px; }
+.strength-menu button { min-height: 48px; padding: 10px 16px; border-radius: 12px; text-align: left; background: #f0f2ef; color: #111513; }
+.set-editor-actions { margin-top: 24px; }
+.strength-completion { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; flex: 1; padding: 24px 0; }
+.strength-completion h2 { font-size: 26px; }
+.strength-totals { display: flex; gap: 12px; justify-content: space-around; padding: 16px 8px; margin: 0; border-radius: 12px; background: rgb(255 255 255 / .9); text-align: center; }
+.strength-totals dt { font-size: 15px; }
+.strength-totals dd { margin: 0; font-family: 'Oswald Variable', sans-serif; font-size: 32px; }
+@media (min-width: 801px) {
+  .strength-card { min-height: 650px; }
+  .strength-card.strength-set, .strength-card.strength-rest { height: min(960px, calc(100svh - var(--notice-h, 0px) - 10px)); }
+}
+@media (max-width: 800px) {
+  .strength-card.strength-idle { padding-top: 6px; }
+  .strength-exercises { max-height: calc(100svh - env(safe-area-inset-top) - var(--notice-h, 0px) - var(--wake-warning-h, 0px) - 320px); }
+  .has-wake-warning { --wake-warning-h: 48px; }
+  .app-shell.is-working .strength-card { min-height: calc(100svh - env(safe-area-inset-top) - var(--notice-h, 0px) - 2px); justify-content: flex-start; }
+  .app-shell.is-working .strength-set, .app-shell.is-working .strength-rest { height: calc(100svh - env(safe-area-inset-top) - var(--notice-h, 0px) - 2px); }
+  .app-shell.is-working .strength-rest { min-height: 460px; }
+}
+@media (max-width: 360px) {
+  .strength-summary { font-size: 15px; }
+  .strength-controls .start-button { font-size: 15px; }
+  .strength-controls .start-button svg { display: none; }
+  .strength-toolbar .program-picker strong { font-size: 16px; }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .dashboard:has(.strength-card) { display: block; }
+  .dashboard:has(.strength-card) > :not(.timer-card) { display: none; }
+  .strength-card.strength-idle, .strength-card.strength-done { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 45%); grid-template-rows: 44px 1fr 48px 64px; gap: 8px 20px; height: calc(100svh - env(safe-area-inset-top) - var(--notice-h, 0px) - 128px); min-height: 0; padding-bottom: 14px; }
+  .strength-idle .strength-toolbar { grid-column: 1; grid-row: 1; }
+  .strength-idle .strength-summary { grid-column: 1; grid-row: 2; }
+  .strength-idle .timer-warning { grid-column: 1; grid-row: 3; }
+  .strength-idle .strength-start { grid-column: 1; grid-row: 4; margin: 0; }
+  .strength-idle .strength-exercises { grid-column: 2; grid-row: 1 / -1; max-height: 100%; }
+  .strength-done .strength-toolbar { grid-column: 1 / -1; grid-row: 1; }
+  .strength-done .strength-completion { grid-column: 1; grid-row: 2 / -1; padding: 0; gap: 12px; }
+  .strength-done .strength-totals { grid-column: 2; grid-row: 2; padding: 8px; }
+  .strength-done .strength-undo-space { grid-column: 2; grid-row: 3; }
+  .strength-done > .start-button { grid-column: 2; grid-row: 4; }
+  .app-shell.is-working .timer-card.strength-set { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 40%); grid-template-rows: 44px auto 24px 48px 64px; gap: 8px 20px; min-height: calc(100svh - env(safe-area-inset-top) - 2px); height: calc(100svh - env(safe-area-inset-top) - 2px); padding: 10px 0 14px; }
+  .strength-set .strength-toolbar { grid-column: 2; grid-row: 1; }
+  .strength-set .strength-set-details { grid-column: 1; grid-row: 1 / -1; }
+  .strength-set .set-table { width: 100%; }
+  .strength-set .set-inputs { grid-column: 2; grid-row: 2; align-self: center; }
+  .strength-set .strength-previous { grid-column: 2; grid-row: 3; }
+  .strength-set .strength-undo-space { grid-column: 2; grid-row: 4; }
+  .strength-set .strength-controls { grid-column: 2; grid-row: 5; }
+  .app-shell.is-working .timer-card.strength-rest { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 36%); grid-template-rows: 44px 1fr 52px 48px 64px; gap: 8px 20px; min-height: calc(100svh - env(safe-area-inset-top) - 2px); height: calc(100svh - env(safe-area-inset-top) - 2px); padding: 10px 0 14px; }
+  .strength-rest .strength-toolbar { grid-column: 2; grid-row: 1; }
+  .app-shell.is-working .timer-card.strength-rest .stage-panel { grid-column: 1; grid-row: 1 / -1; }
+  .app-shell.is-working .timer-card.strength-rest .strength-next { grid-column: 2; grid-row: 2; margin: 0; align-self: center; }
+  .strength-rest .rest-adjust { grid-column: 2; grid-row: 3; }
+  .strength-rest .strength-undo-space { grid-column: 2; grid-row: 4; }
+  .app-shell.is-working .timer-card.strength-rest .strength-controls { grid-column: 2; grid-row: 5; }
 }

@@ -28,7 +28,7 @@ export interface StrengthSession {
   cursor: Cursor
   phase: 'set' | 'rest'
   slots: SetEntry[][]
-  rest: { totalMs: number; elapsedMs: number } | null
+  rest: { exercise: number; totalMs: number; elapsedMs: number } | null
   activeMs: number
   anchorAt: number | null
   startedAt: number | null
@@ -45,6 +45,8 @@ export interface StrengthSession {
 }
 export const MAX_STRENGTH_MS = 12 * 60 * 60 * 1000
 export const SET_COOLDOWN_MS = 600
+export const MAX_WEIGHT: Readonly<Record<WeightUnit, number>> = { kg: 500, lb: 1100 }
+export const WEIGHT_STEP: Readonly<Record<WeightUnit, number>> = { kg: 2.5, lb: 5 }
 export const UNDO_MS = 5000
 
 export type StrengthAction = { sessionId: string | null; now: number } & (
@@ -91,7 +93,7 @@ function validCursor(cursor: Cursor, slots: SetEntry[][]): boolean {
 export function validSetValues(value: unknown): value is SetValues {
   if (!isRecord(value) || !boundedInteger(value.reps, 1, 100) || (value.unit !== 'kg' && value.unit !== 'lb')) return false
   return value.weight === null || (typeof value.weight === 'number' && Number.isFinite(value.weight)
-    && value.weight >= 0 && value.weight <= (value.unit === 'kg' ? 500 : 1100)
+    && value.weight >= 0 && value.weight <= MAX_WEIGHT[value.unit]
     && Math.abs(value.weight * 100 - Math.round(value.weight * 100)) < 1e-6)
 }
 function timestamp(value: unknown): value is number {
@@ -179,7 +181,7 @@ export function reduceStrength(session: StrengthSession, action: StrengthAction)
       next = { ...next, slots, undo }
       if (!cursor) return complete(next, now)
       const restMs = action.type === 'logSet' ? next.program.exercises[slot.exercise].restSeconds * 1000 : 0
-      return { ...next, cursor, phase: restMs ? 'rest' : 'set', rest: restMs ? { totalMs: restMs, elapsedMs: 0 } : null, cooldownUntil: restMs ? null : now + SET_COOLDOWN_MS }
+      return { ...next, cursor, phase: restMs ? 'rest' : 'set', rest: restMs ? { exercise: slot.exercise, totalMs: restMs, elapsedMs: 0 } : null, cooldownUntil: restMs ? null : now + SET_COOLDOWN_MS }
     }
     case 'undo': {
       const undo = next.undo
@@ -310,9 +312,10 @@ export function parseStrengthSession(value: unknown): StrengthSession | null {
     if (value.phase !== 'set' && value.phase !== 'rest') return null
     let rest: StrengthSession['rest'] = null
     if (value.phase === 'rest') {
-      if (!isRecord(value.rest) || !nonNegative(value.rest.totalMs) || value.rest.totalMs <= 0 || value.rest.totalMs > 600_000
+      if (!isRecord(value.rest) || !boundedInteger(value.rest.exercise, 0, slots.length - 1)
+        || !nonNegative(value.rest.totalMs) || value.rest.totalMs <= 0 || value.rest.totalMs > 600_000
         || !nonNegative(value.rest.elapsedMs) || value.rest.elapsedMs >= value.rest.totalMs) return null
-      rest = { totalMs: value.rest.totalMs, elapsedMs: value.rest.elapsedMs }
+      rest = { exercise: value.rest.exercise, totalMs: value.rest.totalMs, elapsedMs: value.rest.elapsedMs }
     } else if (value.rest !== null) return null
     if (!nonNegative(value.activeMs) || value.activeMs > MAX_STRENGTH_MS) return null
     if (value.status === 'idle') {
@@ -339,7 +342,7 @@ export function convertWeight(weight: number | null, from: WeightUnit, to: Weigh
   const converted = from === 'lb' ? weight * 0.45359237 : weight / 0.45359237
   const rounded = to === 'kg' ? Math.round(converted * 2) / 2 : Math.round(converted)
   // Check before rounding too: an out-of-range value must not be silently clamped by rounding.
-  return converted > (to === 'kg' ? 500 : 1100) || rounded > (to === 'kg' ? 500 : 1100) ? null : rounded
+  return converted > MAX_WEIGHT[to] || rounded > MAX_WEIGHT[to] ? null : rounded
 }
 
 export function prefillSet(session: StrengthSession, cursor: Cursor, history: readonly WorkoutRecord[], unit: WeightUnit) {

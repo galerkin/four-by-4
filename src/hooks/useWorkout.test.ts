@@ -122,7 +122,7 @@ describe('useWorkout storage and scheduling', () => {
     expect(state().strength.undo).toBeNull()
     expect(state().now).toBe(T + 1000)
     expect(state().strength.activeMs).toBe(1000)
-    expect(state().strength.rest).toEqual({ totalMs: 60000, elapsedMs: 0 })
+    expect(state().strength.rest).toEqual({ exercise: 0, totalMs: 60000, elapsedMs: 0 })
     expect(state().strength.lastRestEnded).toBeNull()
     expect(state().strengthPosition).toEqual(before)
   })

@@ -184,8 +184,8 @@ describe('registry helpers and review follow-ups', () => {
     expect(DICTIONARIES.ko.library.strengthSummary(6, 18)).toBe('6개 운동 · 18세트')
     expect(DICTIONARIES.en.library.strengthSummary(6, 18)).toBe('6 exercises · 18 sets')
     expect(DICTIONARIES.en.library.strengthSummary(1, 1)).toBe('1 exercise · 1 set')
-    expect(DICTIONARIES.ko.library.strengthNotReady).toMatch(/준비 중/)
-    expect(DICTIONARIES.en.library.strengthNotReady).toMatch(/coming soon/)
+    expect(DICTIONARIES.ko.library.strengthEditingNote).toMatch(/준비 중/)
+    expect(DICTIONARIES.en.library.strengthEditingNote).toMatch(/coming soon/)
   })
 
   it('keeps cues to form advice; load and side notes belong to the set screen', () => {
