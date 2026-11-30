@@ -22,7 +22,7 @@ export function SettingsDialog({ preferences, onSave, onClose }: { preferences: 
       <form onSubmit={(event) => {
         event.preventDefault()
         if (input.trim() && !profile) { setError(method === 'age' ? text.ageError : text.manualError); return }
-        onSave({ profile, sound, keepAwake, fill, language })
+        onSave({ ...preferences, profile, sound, keepAwake, fill, language })
       }}>
         <h3 className="form-section-title"><Languages size={17} /> {text.language}</h3>
         <div className="segmented-control">{([['ko', '한국어'], ['en', 'English']] as const).map(([value, label]) => <button key={value} type="button" lang={value} aria-pressed={language === value} className={language === value ? 'selected' : ''} onClick={() => setLanguage(value)}>{label}</button>)}</div>

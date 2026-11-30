@@ -17,6 +17,7 @@ import { newId } from './lib/ids'
 import { parseLibrary, saveToLibrary } from './lib/library'
 import { DICTIONARIES, I18nContext, setLanguage } from './i18n'
 import { localizeProgram, NORWEGIAN_PROGRAM, type IntervalProgram } from './lib/programs'
+import { consumeRestCue, restCueKey } from './lib/strength'
 import { readPreferences, readStored, useStorageAvailable, writeStored } from './lib/storage'
 
 type DialogState =
@@ -46,6 +47,7 @@ export default function App() {
   const storageAvailable = useStorageAvailable()
   const pwa = usePwa()
   const lastCue = useRef<string | null>(null)
+  const consumedRestCue = useRef(restCueKey(workout.strength))
   // Wake Lock is requested asynchronously; only warn if it is still unavailable after a moment.
   const wakeWanted = preferences.keepAwake && session.status === 'running'
   // Keep the workout screen clean: a keep-screen-on problem is only mentioned before the next start —
@@ -116,6 +118,12 @@ export default function App() {
     if (key && lastCue.current && key !== lastCue.current && preferences.sound) playCue(completed)
     lastCue.current = key
   }, [session.id, position.stepIndex, completed, preferences.sound])
+
+  useEffect(() => {
+    const cue = consumeRestCue(workout.strength, consumedRestCue.current, workout.now, preferences.sound && workout.active === 'strength', document.visibilityState === 'visible')
+    consumedRestCue.current = cue.key
+    if (cue.play) playCue()
+  }, [workout.strength, workout.now, workout.active, preferences.sound])
 
   function confirm(action: 'reset' | 'skip') {
     const wasRunning = session.status === 'running'

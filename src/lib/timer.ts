@@ -1,4 +1,6 @@
 import { isRecord, parseProgram, totalSeconds, type IntervalProgram } from './programs'
+import { parseStrengthRecord, type StrengthRecord } from './strength'
+export type { StrengthRecord, RecordSlot } from './strength'
 
 export type SessionStatus = 'idle' | 'running' | 'paused' | 'completed'
 
@@ -17,7 +19,10 @@ export interface Session {
   skippedStages: number
 }
 
-export interface WorkoutRecord {
+export type WorkoutRecord = IntervalRecord | StrengthRecord
+
+export interface IntervalRecord {
+  kind?: 'interval'
   id: string
   programName: string
   programId: string
@@ -100,7 +105,7 @@ export function skipStep(session: Session, now: number): Session {
   }
 }
 
-export function toRecord(session: Session): WorkoutRecord | null {
+export function toRecord(session: Session): IntervalRecord | null {
   if (session.status !== 'completed' || !session.id || session.startedAt === null || session.finishedAt === null) return null
   return {
     id: session.id, programName: session.program.name, programId: session.program.id,
@@ -154,13 +159,25 @@ export function parseSession(value: unknown): Session | null {
 export function parseHistory(value: unknown): WorkoutRecord[] {
   if (!Array.isArray(value)) return []
   const ids = new Set<string>()
-  return value.filter((record): record is WorkoutRecord => {
-    if (!isRecord(record) || typeof record.id !== 'string' || record.id.length === 0 || ids.has(record.id) || record.id.length > 100) return false
-    if (typeof record.programName !== 'string' || record.programName.length > 60 || typeof record.programId !== 'string' || record.programId.length > 80) return false
-    if (!nonNegative(record.startedAt) || !nonNegative(record.finishedAt) || record.finishedAt < record.startedAt || record.finishedAt > 8.64e15) return false
-    if (!nonNegative(record.activeSeconds) || !nonNegative(record.plannedSeconds) || record.activeSeconds > record.plannedSeconds || record.plannedSeconds > 21600) return false
-    if (!Number.isInteger(record.skippedStages) || Number(record.skippedStages) < 0 || Number(record.skippedStages) > 40) return false
-    ids.add(record.id)
-    return true
-  }).slice(0, 100)
+  const history: WorkoutRecord[] = []
+  for (const record of value) {
+    if (!isRecord(record) || typeof record.id !== 'string' || record.id.length === 0 || ids.has(record.id) || record.id.length > 100) continue
+    if (record.kind === 'strength') {
+      const strength = parseStrengthRecord(record)
+      if (!strength) continue
+      ids.add(strength.id)
+      history.push(strength)
+    } else {
+      if (record.kind !== undefined && record.kind !== 'interval') continue
+      // Legacy interval validation is deliberately unchanged.
+      if (typeof record.programName !== 'string' || record.programName.length > 60 || typeof record.programId !== 'string' || record.programId.length > 80) continue
+      if (!nonNegative(record.startedAt) || !nonNegative(record.finishedAt) || record.finishedAt < record.startedAt || record.finishedAt > 8.64e15) continue
+      if (!nonNegative(record.activeSeconds) || !nonNegative(record.plannedSeconds) || record.activeSeconds > record.plannedSeconds || record.plannedSeconds > 21600) continue
+      if (!Number.isInteger(record.skippedStages) || Number(record.skippedStages) < 0 || Number(record.skippedStages) > 40) continue
+      ids.add(record.id)
+      history.push(record as unknown as IntervalRecord)
+    }
+    if (history.length === 100) break
+  }
+  return history
 }

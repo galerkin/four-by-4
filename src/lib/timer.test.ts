@@ -97,6 +97,7 @@ describe('persistence and records', () => {
     expect(addRecord([], running())).toEqual([])
     const first = addRecord([], done)
     expect(addRecord(first, done)).toBe(first)
+    if (first[0].kind === 'strength') throw new Error('Expected interval record')
     expect(first[0].skippedStages).toBe(0)
   })
   it('limits history and filters duplicate/corrupt entries', () => {

@@ -50,6 +50,7 @@ export interface Preferences {
   fill: FillStyle
   /** Interface language. Korean by default. */
   language: Language
+  weightUnit: 'kg' | 'lb'
 }
 export type FillStyle = 'sweep' | 'circle'
 export const parseFillStyle = (value: unknown): FillStyle => (value === 'circle' ? 'circle' : 'sweep')
@@ -63,8 +64,8 @@ export function parseProfile(value: unknown): HeartProfile | null {
 
 export function readPreferences(): Preferences {
   const data = readStored('preferences')
-  if (!isRecord(data)) return { profile: null, sound: true, keepAwake: true, fill: 'sweep', language: 'ko' }
-  return { profile: parseProfile(data.profile), sound: typeof data.sound === 'boolean' ? data.sound : true, keepAwake: typeof data.keepAwake === 'boolean' ? data.keepAwake : true, fill: parseFillStyle(data.fill), language: parseLanguage(data.language) }
+  if (!isRecord(data)) return { profile: null, sound: true, keepAwake: true, fill: 'sweep', language: 'ko', weightUnit: 'kg' }
+  return { profile: parseProfile(data.profile), sound: typeof data.sound === 'boolean' ? data.sound : true, keepAwake: typeof data.keepAwake === 'boolean' ? data.keepAwake : true, fill: parseFillStyle(data.fill), language: parseLanguage(data.language), weightUnit: data.weightUnit === 'lb' ? 'lb' : 'kg' }
 }
 
 export function maximumHeartRate(profile: HeartProfile): number {
