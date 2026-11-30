@@ -2,15 +2,15 @@ import { useRef, useState } from 'react'
 import { ArrowRight, Check, Copy, Download, FileUp, Pencil, Plus, Trash2 } from 'lucide-react'
 import { downloadJson } from '../lib/files'
 import { useT } from '../i18n'
-import { formatDuration, importProgram, localizeProgram, MAX_CUSTOM_PROGRAMS, NORWEGIAN_PROGRAM, totalSeconds, type Program } from '../lib/programs'
+import { formatDuration, importProgram, isBuiltInId, localizeProgram, MAX_CUSTOM_PROGRAMS, NORWEGIAN_PROGRAM, totalSeconds, type IntervalProgram, type Program } from '../lib/programs'
 import { Modal } from './Modal'
 
 export function LibraryDialog({ programs, selectedId, busy, onSelect, onEdit, onImport, onDelete, onClose }: {
   programs: Program[]
   selectedId: string
   busy: boolean
-  onSelect: (program: Program) => void
-  onEdit: (program: Program | null) => void
+  onSelect: (program: IntervalProgram) => void
+  onEdit: (program: IntervalProgram | null) => void
   onImport: (program: Program) => void
   onDelete: (id: string) => void
   onClose: () => void
@@ -34,6 +34,8 @@ export function LibraryDialog({ programs, selectedId, busy, onSelect, onEdit, on
       try {
         if (file.size > 100_000) throw new Error(all.errors.fileSize)
         const program = importProgram(await file.text())
+        // Strength routines can't be run yet; don't take a library slot with one until they can.
+        if (program.kind === 'strength') throw new Error(text.strengthNotReady)
         onImport(program)
         setNotice(text.imported(program.name))
       } catch (cause) { setError(cause instanceof Error ? cause.message : text.readError) }
@@ -41,12 +43,16 @@ export function LibraryDialog({ programs, selectedId, busy, onSelect, onEdit, on
     }} />
     {error && <p className="form-error" role="alert">{error}</p>}
     {notice && <p className="inline-notice" role="status">{notice}</p>}
-    <div className="library-list">{[localizeProgram(NORWEGIAN_PROGRAM), ...programs].map((program) => {
-      const builtin = program.id === NORWEGIAN_PROGRAM.id
+    <div className="library-list">{[NORWEGIAN_PROGRAM, ...programs].map(localizeProgram).map((program) => {
+      const builtin = isBuiltInId(program.id)
+      const summary = program.kind === 'strength'
+        ? text.strengthSummary(program.exercises.length, program.exercises.reduce((sum, exercise) => sum + exercise.sets, 0))
+        : `${formatDuration(totalSeconds(program))} · ${text.stepCount(program.steps.length)}`
       return <article className={`library-item ${selectedId === program.id ? 'selected' : ''}`} key={program.id}>
-        <button className="library-select" onClick={() => onSelect(program)} disabled={busy} aria-label={text.select(program.name)}><span className={`library-symbol ${builtin ? '' : 'custom'}`}>{builtin ? '4×4' : 'MY'}</span><span><small>{builtin ? text.builtIn : text.mine}</small><strong>{program.name}</strong><span>{formatDuration(totalSeconds(program))} · {text.stepCount(program.steps.length)}</span></span>{selectedId === program.id ? <Check size={19} /> : <ArrowRight size={18} />}</button>
+        <button className="library-select" onClick={() => { if (program.kind !== 'strength') onSelect(program) }} disabled={busy || program.kind === 'strength'} aria-label={text.select(program.name)}><span className={`library-symbol ${builtin ? '' : 'custom'}`}>{builtin ? '4×4' : 'MY'}</span><span><small>{builtin ? text.builtIn : text.mine}</small><strong>{program.name}</strong><span>{summary}</span></span>{selectedId === program.id ? <Check size={19} /> : program.kind === 'strength' ? null : <ArrowRight size={18} />}</button>
         {program.description && <p className="library-description">{program.description}</p>}
-        <div className="library-item-actions"><button className="text-button" disabled={busy || (builtin && atLimit)} onClick={() => onEdit(program)}>{builtin ? <Copy size={14} /> : <Pencil size={14} />}{builtin ? text.copyEdit : text.edit}</button><button className="text-button" onClick={() => downloadJson(program, `four-by-four-${program.id}.json`)} aria-label={text.exportLabel(program.name)}><Download size={14} />{text.export}</button>{!builtin && <button className="icon-button delete-program" disabled={busy} onClick={() => setDeleteId(program.id)} aria-label={text.deleteLabel(program.name)}><Trash2 size={16} /></button>}</div>
+        {program.kind === 'strength' && <p className="notice-small">{text.strengthNotReady}</p>}
+        <div className="library-item-actions">{program.kind !== 'strength' && <button className="text-button" disabled={busy || (builtin && atLimit)} onClick={() => onEdit(program)}>{builtin ? <Copy size={14} /> : <Pencil size={14} />}{builtin ? text.copyEdit : text.edit}</button>}<button className="text-button" onClick={() => downloadJson(program, `four-by-four-${program.id}.json`)} aria-label={text.exportLabel(program.name)}><Download size={14} />{text.export}</button>{!builtin && <button className="icon-button delete-program" disabled={busy} onClick={() => setDeleteId(program.id)} aria-label={text.deleteLabel(program.name)}><Trash2 size={16} /></button>}</div>
         {deleteId === program.id && <div className="inline-confirm" role="alert"><p>{text.deleteConfirm(program.name)}</p><div><button className="secondary-button" onClick={() => setDeleteId(null)}>{text.cancel}</button><button className="danger-button" onClick={() => { onDelete(program.id); setDeleteId(null) }}>{text.deleteAction}</button></div></div>}
       </article>
     })}</div>

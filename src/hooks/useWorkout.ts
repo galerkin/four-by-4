@@ -1,5 +1,5 @@
 import { useEffect, useReducer } from 'react'
-import { isRecord, NORWEGIAN_PROGRAM, type Program } from '../lib/programs'
+import { isRecord, NORWEGIAN_PROGRAM, type IntervalProgram } from '../lib/programs'
 import { readStored, writeStored } from '../lib/storage'
 import { addRecord, createSession, parseHistory, parseSession, pauseSession, resumeSession, sessionPosition, settleSession, skipStep, startSession, type Session, type WorkoutRecord } from '../lib/timer'
 
@@ -14,7 +14,7 @@ type Action =
   | { type: 'tick' | 'pause' | 'resume' | 'reset'; now: number }
   | { type: 'toggle'; now: number; id: string }
   | { type: 'skip'; now: number; resume: boolean }
-  | { type: 'select'; now: number; program: Program }
+  | { type: 'select'; now: number; program: IntervalProgram }
   | { type: 'clearHistory' | 'dismissRestored'; now: number }
 
 function initialState(): State {

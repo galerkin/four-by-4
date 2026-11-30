@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ArrowDown, ArrowUp, Check, Copy, Heart, Plus, Repeat2, Trash2 } from 'lucide-react'
 import { newId } from '../lib/ids'
 import { t as messages, useT } from '../i18n'
-import { createIntervalSteps, formatDuration, MAX_STEPS, NORWEGIAN_PROGRAM, parseProgram, STEP_KINDS, type Program, type ProgramStep, type StepKind } from '../lib/programs'
+import { createIntervalSteps, formatDuration, MAX_STEPS, NORWEGIAN_PROGRAM, parseProgram, STEP_KINDS, type IntervalProgram, type ProgramStep, type StepKind } from '../lib/programs'
 import { Modal } from './Modal'
 
 interface DraftStep {
@@ -23,7 +23,7 @@ function newStep(): DraftStep {
   return draftStep({ id: newId('step-'), name: messages().editor.newStepName, kind: 'work', durationSeconds: 240, cue: '' })
 }
 
-export function ProgramEditor({ program, onSave, onClose }: { program: Program | null; onSave: (program: Program) => void; onClose: () => void }) {
+export function ProgramEditor({ program, onSave, onClose }: { program: IntervalProgram | null; onSave: (program: IntervalProgram) => void; onClose: () => void }) {
   const all = useT()
   const text = all.editor
   const copy = program?.id === NORWEGIAN_PROGRAM.id
@@ -55,6 +55,7 @@ export function ProgramEditor({ program, onSave, onClose }: { program: Program |
           }
         }
         const result = parseProgram({ schemaVersion: 1, id, name, description, steps: steps.map((step) => ({ id: step.id, name: step.name, kind: step.kind, durationSeconds: Number(step.minutes) * 60 + Number(step.seconds), cue: step.cue, ...(step.hasTarget ? { target: { min: Number(step.targetMin), max: Number(step.targetMax) } } : {}) })) })
+        if (result.kind === 'strength') throw new Error(text.checkProgram)
         onSave(result)
       } catch (cause) { setError(cause instanceof Error ? cause.message : text.checkProgram) }
     }}>

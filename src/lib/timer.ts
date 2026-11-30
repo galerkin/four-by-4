@@ -1,10 +1,10 @@
-import { isRecord, parseProgram, totalSeconds, type Program } from './programs'
+import { isRecord, parseProgram, totalSeconds, type IntervalProgram } from './programs'
 
 export type SessionStatus = 'idle' | 'running' | 'paused' | 'completed'
 
 export interface Session {
   version: 1
-  program: Program
+  program: IntervalProgram
   id: string | null
   status: SessionStatus
   /** Position on the program's timeline. Skipping advances this, not activeMs. */
@@ -28,7 +28,7 @@ export interface WorkoutRecord {
   skippedStages: number
 }
 
-export function createSession(program: Program): Session {
+export function createSession(program: IntervalProgram): Session {
   return { version: 1, program, id: null, status: 'idle', elapsedMs: 0, activeMs: 0, anchorAt: null, startedAt: null, finishedAt: null, skippedStages: 0 }
 }
 
@@ -129,6 +129,7 @@ export function parseSession(value: unknown): Session | null {
   try {
     if (!isRecord(value) || value.version !== 1) return null
     const program = parseProgram(value.program)
+    if (program.kind === 'strength') return null
     const totalMs = totalSeconds(program) * 1000
     if (typeof value.status !== 'string' || !['idle', 'running', 'paused', 'completed'].includes(value.status)) return null
     if (!nonNegative(value.elapsedMs) || value.elapsedMs > totalMs || !nonNegative(value.activeMs) || value.activeMs > value.elapsedMs) return null

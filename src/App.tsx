@@ -16,12 +16,12 @@ import { playCue, unlockAudio } from './lib/audio'
 import { newId } from './lib/ids'
 import { parseLibrary, saveToLibrary } from './lib/library'
 import { DICTIONARIES, I18nContext, setLanguage } from './i18n'
-import { localizeProgram, NORWEGIAN_PROGRAM, type Program } from './lib/programs'
+import { localizeProgram, NORWEGIAN_PROGRAM, type IntervalProgram } from './lib/programs'
 import { readPreferences, readStored, useStorageAvailable, writeStored } from './lib/storage'
 
 type DialogState =
   | { type: 'settings' | 'guide' | 'install' | 'history' | 'library' }
-  | { type: 'editor'; program: Program | null }
+  | { type: 'editor'; program: IntervalProgram | null }
   | { type: 'confirm'; action: 'reset' | 'skip'; wasRunning: boolean }
   | null
 
@@ -126,7 +126,7 @@ export default function App() {
     if (dialog?.type === 'confirm' && dialog.wasRunning) dispatch({ type: 'resume', now: Date.now() })
     setDialog(null)
   }
-  function saveProgram(program: Program) {
+  function saveProgram(program: IntervalProgram) {
     const next = saveToLibrary(programs, program)
     setPrograms(next)
     dispatch({ type: 'select', program, now: Date.now() })

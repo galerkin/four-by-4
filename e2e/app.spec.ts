@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import { readFile } from 'node:fs/promises'
-import { NORWEGIAN_PROGRAM, type Program } from '../src/lib/programs'
+import { NORWEGIAN_PROGRAM, type IntervalProgram, type Program } from '../src/lib/programs'
 
 const tenSecondProgram: Program = { schemaVersion: 1, id: 'test-program', name: '10초 확인용', description: '타이머 검증용', steps: [{ id: 'work', name: '움직이기', kind: 'work', durationSeconds: 5, cue: '가볍게 움직이세요.' }, { id: 'cool', name: '마무리', kind: 'cooldown', durationSeconds: 5, cue: '' }] }
 
@@ -161,7 +161,7 @@ test('creates, edits, reorders, exports and deletes a custom block program', asy
   const downloadPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: '수정한 프로그램 내보내기' }).click()
   const download = await downloadPromise
-  const json = JSON.parse(await readFile((await download.path())!, 'utf8')) as Program
+  const json = JSON.parse(await readFile((await download.path())!, 'utf8')) as IntervalProgram
   expect(json.name).toBe('수정한 프로그램')
   expect(json.steps.map((step) => step.durationSeconds)).toEqual([5, 5])
   expect(json.steps[0].kind).toBe('recovery')
