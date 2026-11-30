@@ -310,9 +310,10 @@ input[aria-invalid='true'] { border-color: #a95140; }
 .guide-intro .eyebrow { font-size: 9px; letter-spacing: 1.6px; }
 .guide-intro h3 { font-size: 25px; line-height: 1.4; letter-spacing: -.9px; margin: 9px 0 13px; }
 .guide-intro p, .body-copy { font-size: 12px; color: var(--muted); line-height: 1.9; }
+.guide-strength .body-copy, .guide-strength .safety-note p { font-size: 15px; }
 .guide-steps { padding: 0; margin: 24px 0; list-style: none; }
 .guide-steps li { display: flex; gap: 13px; margin-bottom: 22px; }
-.guide-steps li > span { height: 30px; width: 30px; flex-shrink: 0; background: #f0f3eb; color: #657a51; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; }
+.guide-steps li > span { height: 30px; width: 30px; flex-shrink: 0; background: #f0f3eb; color: #566a43; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; }
 .guide-steps strong { display: block; font-size: 13px; font-weight: 650; }
 .guide-steps p { font-size: 11px; color: var(--muted); margin-top: 6px; line-height: 1.9; }
 .guide-note { display: flex; gap: 11px; padding: 16px; border: 1px solid #e4dfd0; border-radius: 12px; background: #f8f5ed; color: #7b6b40; margin: 17px 0; }
@@ -830,3 +831,7 @@ body:has(.strength-card) { min-width: 0; }
   .strength-rest .strength-undo-space { grid-column: 2; grid-row: 4; }
   .app-shell.is-working .timer-card.strength-rest .strength-controls { grid-column: 2; grid-row: 5; }
 }
+
+/* Strength guide: heading not smaller than its 15px body; no trailing divider. */
+.guide-strength .form-section-title { font-size: 17px; }
+.guide-strength .safety-note { border-bottom: 0; }

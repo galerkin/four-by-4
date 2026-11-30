@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
 import type { StrengthProgram } from '../src/lib/programs'
 
 const primary = (page: Page) => page.locator('.strength-card [data-primary-action]')
@@ -36,8 +37,10 @@ async function inViewport(locator: Locator, page: Page) {
   }).toBe(true)
 }
 async function screenshot(page: Page, name: string, project: string) {
-  await mkdir('/tmp/four-by-four-m3a-r2', { recursive: true })
-  await page.screenshot({ path: `/tmp/four-by-four-m3a-r2/${project}-${name}.png`, animations: 'disabled' })
+  if (process.env.CAPTURE_SCREENSHOTS !== '1') return
+  const directory = process.env.SCREENSHOT_DIR ?? '/tmp/four-by-four-strength'
+  await mkdir(directory, { recursive: true })
+  await page.screenshot({ path: join(directory, `${project}-${name}.png`), animations: 'disabled' })
 }
 async function enterValue(page: Page, field: number, value: string, language = 'ko') {
   await values(page).nth(field).click()
