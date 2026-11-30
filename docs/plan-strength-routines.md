@@ -1,6 +1,6 @@
 # 구현 계획: 근력 운동 루틴 (주 4일 상·하체 분할)
 
-**상태: 계획 v3 · 리뷰 반영 중**
+**상태: 계획 v4 · 리뷰 반영 중**
 **범위:** 기본 프로그램에 근력 루틴 4개(Day 1–4)를 추가하고, SmartGym 근력 루틴의 *인터페이스 패턴*(루틴 목록 → 운동 화면의 세트 표 → 세트 기록 + 휴식 타이머)을 four by four의 큰 숫자·전체 화면 색상 방식으로 옮긴다.
 
 | 버전 | 변경 |
@@ -8,6 +8,7 @@
 | v1 | 최초 작성 |
 | v2 | 리뷰 1차(Gemini 4 Neon 6/10, GPT-6 Astra 7/10) 반영: 세트 슬롯 상태·커서·되돌리기 트랜잭션, 단일 저장 소유자와 저장 봉투, 지난번 값 범위·단위 환산, 부하 기록 규칙, 화면 픽셀 예산, 1차 출시 경계, 영향 파일 목록, 기존 테스트 변경 목록 |
 | v3 | 리뷰 2차(Gemini 8/10, Astra 8/10) 반영: 되돌리기 시계 규칙·일시정지와의 관계, 모든 변경 액션의 가드(세션 ID·커서·pending·재활성화 지연), 일시정지 중 세트 화면, 휴식 조정 실시간 정산·`rest.anchorAt` 제거, 근력 시간 상한 12시간과 왕복 테스트, 세트 기록 시트(언제든 수정·건너뛴 세트 기록), 입력 카드 폭 예산·경계 시험, 가져오기 `basedOn` 제거, 미리 채우기 우선순위, 단위별 범위, 100개 한도 되돌리기, 되돌리기 토스트 위치, 알림음 조건, CSS·글꼴 범위, 타입 이전 허용 범위 |
+| v4 | 리뷰 3차(Gemini 9/10, Astra 8/10) 반영: 종료 분류 함수 하나로 통일, 시계 역행·12시간 경계·완료 시 휴식 정리, tick은 저장하지 않는 표시용 시계(전이 때만 저장), 되돌리기 만료 타이머, 600ms 가드를 reducer 타임스탬프로(포커스 유지), 단계별 빌드 게이트 정리, 실제 최장 표시값 경계, 가로 휴식 칩 행, 토스트 비겹침·모달 포커스 대체 경로, 휴식 종료 이벤트 `seq`, 세트 기록 시트 인라인 편집, 지난번 검색 범위, 세부 구현 함정 |
 
 ---
 
@@ -113,9 +114,12 @@
 - **대비:** 세트 표·입력·편집 시트는 불투명에 가까운 중립 표면 `rgb(255 255 255 / .9)` + 잉크 `#111513`, ±15초 칩과 버튼은 #34373c + 흰 글자. 채도 높은 녹색·빨강 위에 작은 글자를 직접 올리지 않는다.
 - **운동 중 헤더 접기·스크롤 맨 위로**: 기존 `is-working` 규칙 재사용.
 - **포커스:** 키보드 포커스가 있던 컨트롤이 자동 전환으로 사라질 때만 새 화면의 주 버튼으로 옮긴다. 포인터 탭(Safari는 버튼에 포커스를 주지 않음)이나 포커스가 다른 곳에 있을 때는 옮기지 않고 `role="status"`로 안내(“휴식 끝. 중량 풀업 2세트”).
-- **되돌리기 토스트:** 일반 토스트(4.5초 타이머)와 별개로 `strength.undo` 상태에서 직접 그린다(무효화·만료 즉시 사라짐). 운동 중에는 조작 버튼 줄 위(`bottom: calc(96px + env(safe-area-inset-bottom))`)에 띄워 버튼을 가리지 않는다.
+- **되돌리기 토스트:** 일반 토스트(4.5초 타이머)와 별개로 `strength.undo` 상태에서 직접 그린다. 운동 중에는 화면에 띄우지(`position: fixed`) 않고 **카드 안 조작 버튼 줄 바로 위의 예약된 자리(높이 48px, 평소엔 비어 있음)**에 그려서 어떤 컨트롤과도 겹치지 않는다(e2e로 모든 버튼과 교차 없음 확인). 만료는 §7.3의 만료 타이머.
+- **모달 포커스 복귀:** `Modal`은 닫힐 때 원래 버튼이 사라졌으면(예: 휴식 중 키보드로 세트 기록 시트를 열었는데 그 사이 휴식이 끝남) 현재 화면의 `[data-primary-action]`으로 포커스를 돌린다.
 - **CSS 재사용:** `StrengthCard`는 `.timer-card` 클래스를 함께 써서 기존 `is-working`·가로 화면 선택자(`.dashboard > :not(.timer-card)` 숨김)에 걸리지 않게 한다.
 - **글꼴:** `Oswald Variable`의 `unicode-range`를 `U+002B, U+002D-003A, U+2212`로 넓혀 `+`, `.`, `−`도 같은 글꼴로.
+- **채우기 앵커:** 세트 화면은 입력 카드의 횟수 숫자에 `data-fill-anchor`(cursor가 바뀌면 다시 계산), 휴식은 카운트다운.
+- **화면 켜짐 경고:** 근력 시작 카드에도 4×4와 같은 `wakeWarning` 한 줄.
 
 ## 6. 화면 배치와 픽셀 예산
 
@@ -140,10 +144,12 @@
  지난번 +10kg × 8                             24
  [⏸]  [✓ 세트 완료 · 휴식 2:30]  [⋯]          64
 ```
-- **세로:** 44 + 72 + 44 + 268 + 124 + 24 + 64 + 여백 60 = 700px → 440×780 안(복원 안내 배너 52px가 있으면 표 영역이 줄어든다: 표 `max-height`는 남은 높이로 계산).
-- **가로 폭:** 입력 카드 2개를 50%씩. 카드 안 폭 = (화면 − 40 − 간격 12)/2 − 패딩 16. 320px → 118px, 440px → 178px. 최대 표시값 무게 `999.75`(Oswald 0.55em×5 + 0.27em) = 2.99em → 28px에서 84px, 44px에서 132px; 횟수 `100` = 1.65em. 숫자 크기는 `min(카드 폭/표시 길이 em, 44px)`로 줄여 넘치지 않는다. 버튼 2개(88px) + 간격 ≤ 118px.
+- **세로:** 44 + 72 + 44 + 268 + 124 + 되돌리기 자리 48 + 24 + 64 + 여백 60 = 748px → 440×780 안(복원 안내 배너 52px가 있으면 표 영역이 줄어든다: 표 `max-height`는 남은 높이로 계산).
+- **가로 폭:** 입력 카드 2개를 50%씩. 카드 안 폭 = (화면 − 40 − 간격 12)/2 − 패딩 16. 320px → 118px, 440px → 178px. 숫자 크기 = `clamp(20px, 카드 폭 ÷ 표시 문자열 폭(em), 44px)`, **표시 문자열 전체(부호 포함)**로 계산: 최장 값은 lb·`added`의 `+1099.99` = 부호 0.5em + 숫자 6×0.55em + 점 0.27em ≈ 4.07em → 118px에서 29px. kg 최장 `+500`은 2.7em. 횟수 `100` = 1.65em. 버튼 2개(88px) + 간격 ≤ 118px.
+- **완료된 운동을 볼 때**(▲▼로 이동했는데 pending 없음): 입력 카드와 `세트 건너뛰기` 숨김, 주 버튼 = `다음 미완료로`. ▲는 첫 운동에서, ▼는 마지막 운동에서 비활성.
 - `⋯` 더보기(메뉴 버튼, 키보드 조작): `세트 기록 보기`, `세트 건너뛰기`, `운동 끝내기`, `처음부터 다시`.
 - **일시정지:** 세트 화면에도 ⏸. 일시정지 중에는 주 버튼이 `이어서 운동`, 세트 기록·건너뛰기·▲▼ 비활성, `세트 기록 보기`는 가능.
+- **스테퍼:** 무게 `null`에서 `+` = 1스텝(2.5kg/5lb), `−` 비활성. 0 아래·상한 위로는 가지 않는다(경계에서 해당 버튼 `aria-disabled`).
 - **직접 입력:** 숫자를 탭하면 편집 시트(무게 `inputMode="decimal"`, 횟수 `inputMode="numeric"`, 확인/취소, 무게 비우기 = `null`). iOS 키보드가 올라오면 `visualViewport` 높이에 맞춰 시트를 위로 올린다(실기기 점검 §12.4). 무게 표시: `null` = `—`, `added`의 0 = `맨몸`.
 - 글자를 키운 경우 페이지 스크롤 허용, 주 버튼 줄은 카드 아래 `position: sticky`.
 
@@ -152,7 +158,8 @@
 
 ### 6.4 가로(956×440)
 - 휴식: 4×4와 같은 좌측 숫자·우측 버튼.
-- 세트: 좌측 열 = 이름·메타·세트 표(내부 스크롤), 우측 열 `minmax(340px, 40%)` = 입력 카드 2개(각 ≥ 150px 폭, 높이 124) + 지난번 24 + 버튼 64 + 도구 줄 44 = 256px + 여백 → 440 안.
+- 휴식 우측 열은 4행 그리드 `auto 1fr auto auto` = 도구 줄 / 다음 / ±15초 칩 줄 / 버튼.
+- 세트: `.is-focus` 그리드를 쓰지 않고 별도 `.strength-set` 2열 배치. 좌측 열 = 이름·메타·세트 표(내부 스크롤), 우측 열 `minmax(340px, 40%)` = 입력 카드 2개(각 ≥ 150px 폭, 높이 124) + 되돌리기 자리 48 + 지난번 24 + 버튼 64 + 도구 줄 44 = 304px + 여백 → 440 안.
 
 ## 7. 데이터 모델과 상태 기계
 
@@ -202,47 +209,55 @@ interface StrengthSession {
   activeMs: number; anchorAt: number | null             // 일시정지 뺀 운동 시간 (벽시계). running일 때만 값이 있음
   startedAt: number | null; finishedAt: number | null
   ended: 'all' | 'partial' | 'early' | null            // all = 전부 done, partial = skipped 포함, early = 조기 종료
-  undo: { slot: { exercise: number; set: number }; before: { cursor; phase; rest }; evicted: WorkoutRecord | null; expiresAt: number } | null
+  undo: { slot: { exercise: number; set: number }; before: { cursor; phase; rest }; evicted: WorkoutRecord | null; expiresAt: number } | null   // 저장하지 않음
+  cooldownUntil: number | null                          // 재활성화 지연(§7.3), 저장하지 않음
+  lastRestEnded: { seq: number; cause: 'expired' | 'skipped' | 'adjusted' | 'undo' | 'finished'; endedAt: number } | null
 }
 ```
 
-**정산 `settle(now)`:** running이면 `d = now − anchorAt`; `activeMs += d`; phase=rest면 `rest.elapsedMs += d`; `anchorAt = now`. 휴식이 끝났으면 phase=set(§9 알림음 조건). `activeMs`가 **12시간**에 닿으면 그 시점으로 `finishEarly`(ended=early). 모든 액션은 먼저 `settle(now)`를 한다.
+**표시용 시계와 저장(4×4 엔진과 같은 방식):** 평소 tick은 상태의 `now`만 바꾸고 세션 객체는 그대로 둔다. 화면 값은 `strengthPosition(session, now)`가 계산: `d = max(0, now − anchorAt)`, 현재 운동 시간 = `min(activeMs + d, 12시간)`, 휴식 경과 = `min(rest.elapsedMs + d, rest.totalMs)`. 세션 객체는 **액션이나 실제 전이(휴식 만료, 12시간 도달, 되돌리기 만료)** 때만 새로 만들어지므로, 저장 효과(세션·기록이 바뀔 때만 실행)는 250ms마다 기록 전체를 다시 쓰지 않는다(저장 횟수를 세는 hook 테스트).
+
+**정산 `settle(now)`(액션·전이 때만):** `t = max(now, anchorAt)`(시계가 뒤로 가도 시간이 줄지 않음), `d = t − anchorAt`. 12시간 상한까지 남은 `cap`보다 `d`가 크면 정확히 상한 시점으로 자른다. `activeMs += d`, phase=rest면 `rest.elapsedMs += d`, `anchorAt = t`. 휴식이 끝났으면 phase=set·rest=null(§9). 상한에 닿았으면 그 시점 `finishedAt`으로 `finishEarly`(휴식 정리 포함). 완료 시 `finishedAt = max(startedAt, t)`.
+
+**종료 분류 `classify(slots)` (한 곳에서만 정의, 완료·수정·기록 변환·검증 모두 이 함수):** pending이 하나라도 있으면 `early`, 아니면 skipped가 있으면 `partial`, 아니면 `all`.
 
 **다음 위치 계산 `nextCursor(slots, from)`:** `from` 다음 슬롯부터 루틴 순서(운동 → 세트)로 **첫 `pending`**. 끝까지 없으면 처음부터 `from`까지 다시 찾는다. 없으면 `null`(= 완료). 건너뛴 슬롯은 자동으로 다시 고르지 않는다.
 
 ### 7.3 전이 표
 
-**공통 가드(모든 변경 액션):** 액션은 `sessionId`와 `now`를 갖고, `sessionId`가 현재 세션과 다르면 무시. 슬롯을 바꾸는 `logSet`·`skipSet`은 추가로 `expect`(=현재 cursor)와 **슬롯 `pending`**이 맞아야 한다. **재활성화 지연:** 화면이 다음 슬롯으로 바뀐 뒤 600ms 동안 주 버튼과 `세트 건너뛰기`는 비활성(휴식 0초에서도 이중 탭이 두 세트를 기록하지 않게).
+**공통 가드(모든 변경 액션):** 액션은 `sessionId`와 `now`를 갖고, `sessionId`가 현재 세션과 다르면 무시. 슬롯을 바꾸는 `logSet`·`skipSet`은 추가로 `expect`(=현재 cursor)와 **슬롯 `pending`**이 맞아야 한다. **재활성화 지연:** **세트 → 세트로 바로 넘어가는 전이**(휴식 0초 `logSet`, `skipSet`, 휴식 자연 만료) 때 reducer가 `cooldownUntil = now + 600`을 두고, 그 전에 온 `logSet`·`skipSet`은 무시한다. 버튼은 DOM `disabled`가 아니라 `aria-disabled`로만 표시해 포커스를 유지한다(`start`·`goTo`·`skipRest`에는 적용 안 함).
 
 | 액션 | 허용 상태 | 결과 |
 |---|---|---|
 | `start` | idle | running, cursor = 첫 슬롯, phase=set, startedAt = anchorAt = now |
-| `logSet(expect, values)` | running·phase=set | 슬롯 done. `undo` 생성(5초, `before` = 바꾸기 전 cursor·phase·rest). `next = nextCursor`. next 없음 → completed(ended = skipped 있음 ? partial : all, finishedAt = now, anchorAt = null, 기록 추가 — 100개 초과로 밀려난 기록은 `undo.evicted`에 보관). 있으면 `restSeconds`>0 → phase=rest(rest = {totalMs: 방금 운동 휴식, elapsedMs: 0}), cursor=next. 0 → phase=set, cursor=next |
-| `skipSet(expect)` | running·phase=set | 슬롯 skipped, 휴식 없이 cursor=next(없으면 completed/partial, 기록 추가). `undo` 생성 |
+| `logSet(expect, values)` | running·phase=set | 슬롯 done. `undo` 생성(5초, `before` = 바꾸기 전 cursor·phase·rest). `next = nextCursor`. next 없음 → completed(ended = `classify`, finishedAt, anchorAt = null, 기록 추가 — 100개 초과로 밀려난 기록은 `undo.evicted`에 보관). 있으면 `restSeconds`>0 → phase=rest(rest = {totalMs: 방금 운동 휴식, elapsedMs: 0}), cursor=next. 0 → phase=set, cursor=next |
+| `skipSet(expect)` | running·phase=set | 슬롯 skipped, 휴식 없이 cursor=next(없으면 completed, ended = `classify`, 기록 추가). `undo` 생성 |
 | `undo` | `undo` 존재, `now < expiresAt`, 상태 running(rest/set) 또는 completed | 슬롯 pending, `before` 복원. completed였다면 **running으로, `anchorAt = now`**(완료 후 지난 시간은 운동 시간에 넣지 않음, `activeMs`는 정산된 값 유지), finishedAt·ended = null, **같은 reducer에서 그 기록 제거 + `evicted` 복원**. 휴식 중이었다면 휴식 취소 |
-| `recordSlot(slot, values)` | running·paused·completed, 슬롯 done 또는 skipped | 세트 기록 시트에서 값 수정·건너뛴 세트 기록. 커서·phase 그대로. completed면 ended 다시 계산(skipped가 없어지면 all), **history에 같은 id 기록이 있을 때만** 그 기록 갱신(삭제된 기록은 되살리지 않음) |
+| `recordSlot(slot, values)` | running·paused·completed, 슬롯 done 또는 skipped | 세트 기록 시트에서 값 수정·건너뛴 세트 기록. 커서·phase 그대로. completed면 ended = `classify`(조기 종료로 pending이 남았으면 계속 early), **history에 같은 id 기록이 있을 때만** 그 기록 갱신(삭제된 기록은 되살리지 않음) |
 | `goTo(exercise)` | running·phase=set | cursor = 그 운동의 첫 pending 세트. 없으면 그 운동 마지막 세트를 보여 주고 주 버튼 대신 `다음 미완료로`(`nextCursor`) |
 | `adjustRest(±15s)` | phase=rest (running·paused) | 정산 후 `totalMs = clamp(totalMs ± 15000, elapsedMs, 600000)`. 결과가 `elapsedMs`이면 휴식 종료(알림음 없음) |
 | `skipRest` | phase=rest (running·paused) | phase=set, rest=null. 상태(running/paused)는 그대로. 알림음 없음 |
 | `pause` / `resume` | running ↔ paused | pause: 정산 후 anchorAt=null. resume: anchorAt=now |
-| `finishEarly` | running·paused (확인 시트 동안 일시정지 — 4×4 규칙) | completed, ended=early, anchorAt=null, 기록 추가 |
+| `finishEarly` | running·paused (확인 시트 동안 일시정지 — 4×4 규칙) | 정산 후 completed, phase=set, rest=null(휴식 중이었다면 `lastRestEnded.cause='finished'`, 소리 없음), ended = `classify`, anchorAt=null, 기록 추가 |
+| `expireUndo(sessionId, expiresAt)` | 같은 세션의 같은 `undo`가 남아 있을 때 | `undo = null`. `useWorkout`이 `undo.expiresAt`에 `setTimeout`으로 보낸다(상태가 completed라 tick이 멈춰도 만료). undo가 바뀌거나 세션이 바뀌면 타이머 취소 |
 | `reset` | running·paused·completed | idle(기록 없음). completed에서 reset은 기록을 지우지 않는다 |
-| `select(program)` | idle·completed | 새 idle 세션 |
+| `select(program)` | idle·completed | 새 idle 세션. 4×4로 바꿔도 strength의 `undo`·`cooldownUntil`은 지운다 |
 
 - 휴식 중에는 ▲▼ 이동과 세트 기록이 비활성(먼저 휴식 건너뛰기). 세트 기록 시트는 언제든 열 수 있다.
 - `undo` **무효화:** `logSet`·`skipSet`·`goTo`·`pause`·`finishEarly`·`reset`·`select`·`clearHistory`·`recordSlot`(같은 슬롯), 만료. **저장하지 않는다**(새로고침하면 사라지고, 세트 기록 시트 수정은 계속 가능). 그래서 일시정지 중에는 되돌리기가 없다.
-- **불변식(파싱에서 검사):** 슬롯 차원 = 프로그램 구조, cursor 범위, `phase=rest ⇔ rest≠null`, `0 < rest.totalMs ≤ 600000`, `0 ≤ rest.elapsedMs < rest.totalMs`, `running ⇔ anchorAt≠null`, `completed ⇔ finishedAt≠null ∧ ended≠null`, idle ⇒ 모든 슬롯 pending, `0 ≤ activeMs ≤ 12시간`, done 값은 §7.5 범위.
+- **불변식(파싱에서 검사):** 슬롯 차원 = 프로그램 구조, cursor 범위, `phase=rest ⇔ rest≠null`, `0 < rest.totalMs ≤ 600000`, `0 ≤ rest.elapsedMs < rest.totalMs`, `running ⇔ anchorAt≠null`, `completed ⇔ finishedAt≠null ∧ ended≠null ∧ ended = classify(slots)`, `idle | completed ⇒ phase=set ∧ rest=null`, idle ⇒ 모든 슬롯 pending, `0 ≤ activeMs ≤ 12시간`, `startedAt ≤ finishedAt`, done 값은 §7.5 범위. `undo`·`cooldownUntil`은 저장·파싱하지 않는다.
 
 ### 7.4 입력값 미리 채우기·단위
 
-- 우선순위: ① **지난번 같은 세트**: 같은 *계보*(`program.basedOn ?? program.id`)의 가장 최근 기록에서 같은 `exercise.id`·같은 세트 번호의 done 값 → ② 이번 세션에서 같은 운동의 직전 done 세트 → ③ 지난번 기록의 그 운동 마지막 done 값 → ④ 횟수 = 목표 최솟값, 무게 = 빈칸(`added`는 0). (어제 30/40/50이면 오늘 2세트에 40)
+- **지난번 기록 찾기:** 같은 *계보*(`program.basedOn ?? program.id`)의 기록을 최신순으로 훑어 **그 `exercise.id`에 done 슬롯이 하나라도 있는 가장 최근 기록**(조기 종료한 날 때문에 다른 운동의 지난번 값이 사라지지 않게).
+- 우선순위: ① **지난번 같은 세트**: 위 기록에서 같은 세트 번호의 done 값 → ② 이번 세션에서 같은 운동의 직전 done 세트 → ③ 지난번 기록의 그 운동 마지막 done 값 → ④ 횟수 = 목표 최솟값, 무게 = 빈칸(`added`는 0). (어제 30/40/50이면 오늘 2세트에 40)
 - 다른 프로그램(가져온 JSON 등)은 계보가 달라 지난번 값을 공유하지 않는다.
 - **단위 환산:** 현재 단위(설정 `weightUnit`, 기본 kg)와 지난 기록 단위가 다르면 환산(1 lb = 0.45359237 kg) 후 kg은 0.5, lb는 1 단위로 반올림해 채운다. 환산값이 현재 단위 범위(§7.5) 밖이면 무게는 빈칸으로 둔다(잘라 내지 않음). `지난번` 줄은 **원래 값과 단위 그대로** 표시(예: `지난번 40kg (≈ 88lb)`).
 - 진행 중 입력하던 값(초안)은 세션 안에서만 유지, reset 시 버림.
 
 ### 7.5 값 검증
 - `reps`: 1–100 정수(0회는 기록 대신 건너뛰기).
-- `weight`: `null`(입력 안 함) 또는 **kg 0–500 / lb 0–1100**(물리적으로 같은 범위), 소수 둘째 자리까지. `total`/`perHand`에서 0은 허용(`0kg`), `added`에서 0 = 맨몸.
+- `weight`: `null`(입력 안 함) 또는 **kg 0–500 / lb 0–1100**(물리적으로 같은 범위), 소수 둘째 자리까지(부동소수 오차 허용: `|w×100 − round(w×100)| < 1e-6`). `total`/`perHand`에서 0은 허용(`0kg`), `added`에서 0 = 맨몸.
 - 스테퍼: kg ±2.5, lb ±5, 횟수 ±1. 범위 밖 입력은 편집 시트에서 오류 표시.
 
 ## 8. 저장소와 하위 호환
@@ -252,6 +267,7 @@ interface StrengthSession {
   - `session`: 기존 interval 세션(그대로).
   - `strength`: `StrengthSession`(없으면 Day 1 idle).
   - `active`: `'interval' | 'strength'`(없으면 interval).
+- `parseProgram`은 interval 프로그램에 `kind`를 **덧붙이지 않는다**(기존 결과 객체와 동일, `programs.test.ts`의 `toEqual(NORWEGIAN_PROGRAM)` 유지).
 - 파싱: `strength`가 손상되면 그것만 버린다. `active='strength'`인데 strength가 없거나 손상 → interval. **둘 중 active가 아닌 쪽이 running/paused면 idle로 초기화**(동시 실행 금지).
 - 한 reducer가 두 세션과 history를 함께 바꾼다(되돌리기·기록 갱신이 원자적).
 
@@ -277,7 +293,7 @@ interface StrengthRecord {
 
 ## 9. 소리·화면 켜짐·백그라운드
 
-- 휴식 종료 알림음(기존 `playCue()`)은 **자연 만료이고, `now − 휴식 종료 시각 ≤ 2000ms`이고, `document.visibilityState === 'visible'`일 때만**. reducer가 `restEnded: { cause: 'expired' | 'skipped' | 'adjusted' | 'undo', overrunMs }`를 결과로 내고, 화면이 그 값으로 판단한다. 건너뛰기·조정·되돌리기로 끝나면 소리 없음.
+- 휴식 종료 알림음(기존 `playCue()`)은 **자연 만료이고, `now − 휴식 종료 시각 ≤ 2000ms`이고, `document.visibilityState === 'visible'`일 때만**. reducer는 휴식이 끝날 때마다 `lastRestEnded = { seq: 이전+1, cause, endedAt }`를 남기고(무관한 tick이 지우지 않음), `App`은 `lastHandledSeq` ref(초기값 = 처음 읽은 seq)로 **한 번만** 소비한다 — 소리 설정을 바꿔도 지난 알림이 다시 울리지 않는다. 건너뛰기·조정·되돌리기·조기 종료로 끝나면 소리 없음.
 - 백그라운드에서 휴식이 끝난 뒤 돌아오면(overrun > 2초) 소리 없이 세트 화면 + 상태 안내.
 - 3초 전 틱은 R2(휴식별 키 + 초 단위 중복 방지).
 - running 동안 Wake Lock(기존 `keepAwake`). 실패 경고는 다음 시작 전에만.
@@ -295,9 +311,9 @@ interface StrengthRecord {
 | 단계 | 내용 | 완료 기준 |
 |---|---|---|
 | M1 | 스키마 유니온·검증, `BUILT_IN_PROGRAMS` 레지스트리, Day 1–4 + ko/en 사전, `localizeProgram` 확장, 예상 시간, interval 소비처 타입 분기, 가져오기 `basedOn` 제거, Oswald 글꼴 범위. **화면 변화 없음**(목록은 아직 4×4만 노출) | 단위: 파싱 경계값, 기존 interval JSON·저장 데이터 통과, 22개 이름·세트 수·순서 고정, 예상 시간 고정, 사전 동일성. 기존 e2e 통과 |
-| M2 | `strength.ts` 상태 기계, 저장 봉투·파싱·복구, 기록 유니온·전이 기준 추가(interval 포함), 지난번·다음 차례·단위 환산, 12시간 상한 | 단위(**세션+기록을 함께 바꾸는 reducer 테스트**): §7.3 전 전이와 가드, 오래된 cursor·다른 sessionId·done 슬롯에 대한 log/skip 무시, 마지막 세트 되돌리기 → 재개·tick·새로고침, 기록 → 일시정지 → 되돌리기 불가, 100개 한도에서 되돌리기, 기록 삭제 후 부활 없음, 완료 후 수정, 건너뛴 세트 기록, 미리 채우기 우선순위·혼합 단위·범위 밖 환산, 손상·동시 active 복구, 저장 불가, 12시간 왕복 |
-| M3a | 칩 줄, 근력 시작 카드, 세트 화면(입력 카드·일시정지), 휴식 화면, 완료 화면(핵심 실행 루프), 프로그램 목록에 기본 5개 노출(§12.3 개수 변경 이때 적용), 목록 배지 `D1`–`D4` | e2e §12.2 1–3, 8 |
-| M3b | 되돌리기 토스트·행 수정·더보기 메뉴·세트 기록 시트, 지난번 표시, 기록 대화상자, 다음 차례 배지, kg/lb 설정, 근력 JSON 가져오기·내보내기, R1 편집 버튼 숨김, 복원 배너·삭제 폴백·`selectedId`를 활성 세션 기준으로 | e2e §12.2 4–7, 9–11 |
+| M2 | `strength.ts` 상태 기계, 저장 봉투·파싱·복구, 기록 유니온·전이 기준 추가(interval 포함), `HistoryDialog`의 유니온 타입 좁히기(근력 기록은 이름·날짜·시간만 우선 표시), 지난번·다음 차례·단위 환산, 12시간 상한, 표시용 시계·저장 횟수, 되돌리기 만료 타이머 | 단위(**세션+기록을 함께 바꾸는 reducer 테스트**): §7.3 전 전이와 가드, 오래된 cursor·다른 sessionId·done 슬롯에 대한 log/skip 무시, 마지막 세트 되돌리기 → 재개·tick·새로고침, 기록 → 일시정지 → 되돌리기 불가, 100개 한도에서 되돌리기, 기록 삭제 후 부활 없음, 완료 후 수정, 건너뛴 세트 기록, 미리 채우기 우선순위·혼합 단위·범위 밖 환산, 손상·동시 active 복구, 저장 불가, 12시간 왕복, 시계 역행·복귀·큰 점프 후 스냅샷 왕복, 조기 종료 후 수정이 early 유지, tick 1,000회에 기록 저장 0회 |
+| M3a | 칩 줄, 근력 시작 카드, 세트 화면(입력 카드·편집 시트·일시정지), 휴식 화면, 완료 화면(핵심 실행 루프), 프로그램 목록에 기본 5개 노출과 근력 요약·배지 `D1`–`D4`, **근력 프로그램의 편집 버튼 숨김**(같은 단계에서), 복원 배너·`selectedId`·삭제 폴백을 활성 세션 기준으로, 근력 JSON 가져오기(경계 시험용) | e2e §12.2 1–3, 8. §12.3 개수 변경 이때 적용 |
+| M3b | 되돌리기 토스트(예약 자리)·행 수정·더보기 메뉴·세트 기록 시트, 지난번 표시, 기록 대화상자 근력 행 `17/18세트`·집계, 다음 차례 배지, kg/lb 설정, 근력 JSON 내보내기 | e2e §12.2 4–7, 9–11 |
 | M4 | 영어·접근성·가로·큰 글자 점검, 안전 안내 근력 항목, 문서(README·architecture·design-references), 배포 | 전체 테스트, axe 0건, `publish:pages`, 배포 `deployment.json` = HEAD |
 
 ## 12. 테스트
@@ -312,16 +328,18 @@ interface StrengthRecord {
 5. 건너뛰기 → 빗금 표시, 마지막까지 진행 → 완료 `partial` → 기록 `17/18세트`.
 6. 마지막 세트 기록 → 완료 → 5초 안 되돌리기 → 기록에서 사라짐 → 다시 기록 → 기록 1개.
 7. 다시 Day 1 → 지난번 값 미리 채움. kg→lb 전환 후 환산 표시.
-8. **경계 시험:** 가로(956×440) 세트·휴식 한 화면 안. 320×740·440×780에서 시작 카드 주 버튼 보임. 가져온 경계 루틴(20개 운동·10세트·50자 한/영 이름) 목록 스크롤·세트 표 스크롤, 최대값 `999.75`/`100` 입력 카드 넘침 없음(`scrollWidth ≤ clientWidth`), 복원 배너가 있을 때 주 버튼 보임.
+8. **경계 시험:** 가로(956×440) 세트·휴식 한 화면 안. 320×740·440×780에서 시작 카드 주 버튼 보임. 가져온 경계 루틴(20개 운동·10세트·50자 한/영 이름) 목록 스크롤·세트 표 스크롤, 경계값 kg `500`·`+500`, lb `1099.99`·`1100`·`+1099.99`, `null`(`—`)·`맨몸`/`bodyweight`, 횟수 `100`이 입력 카드에서 넘침 없음(`scrollWidth ≤ clientWidth`), 복원 배너가 있을 때 주 버튼 보임.
 9. 영어 전체 흐름 일부 + axe 0건(세트·휴식·완료), 한국어 axe 0건.
 10. 기존 4×4 e2e 전부(§12.3 외 수정 없이) 통과.
-11. 세트 기록 시트·더보기 메뉴·편집 시트 각각 axe 0건, 키보드만으로 열기·닫기.
+11. 세트 기록 시트·더보기 메뉴·편집 시트 각각 axe 0건, 키보드만으로 열기·닫기. 휴식 중 키보드로 시트를 연 뒤 휴식이 끝나고 닫으면 포커스가 주 버튼.
+12. 되돌리기 토스트가 모든 버튼과 겹치지 않음(세로·가로), 마지막 세트 뒤 아무 조작 없이 5초 지나면 사라짐.
 
 ### 12.3 의도된 기존 테스트 변경 (이 외에는 수정 금지. 기존 동작 단언은 그대로 둔다)
 - `e2e/app.spec.ts` 160·170·190·204행: `.library-item` 개수 = 기본 5개 + 내 프로그램 수.
 - `e2e/app.spec.ts` 첫 화면 테스트(238–241행): 칩 줄을 포함한 예산으로 같은 조건(진행률 선이 916–956px에서 끝남, 목록은 956 이후) 유지 — 값은 그대로, CSS만 조정.
 - `e2e/app.spec.ts` 369–372행(440×780 시작 버튼): 그대로 통과해야 함.
 - `src/lib/storage.test.ts` 27·34행: `weightUnit: 'kg'` 추가.
+- `e2e/language.spec.ts` 52행 `Copy & edit`: 근력 편집 버튼을 M3a에서 숨기므로 그대로 하나만 찾힘(변경 없음 — 확인 항목).
 - **타입 이전(단언 유지):** `e2e/app.spec.ts` 164행 `as Program` → `as IntervalProgram`, `src/lib/timer.test.ts` 100행 기록 유니온 좁히기(`kind` 확인 후 `skippedStages`). 그 밖에 유니온 때문에 컴파일이 깨지는 테스트는 같은 방식(타입 좁히기만)으로 고치고 커밋 메시지에 목록을 남긴다.
 
 ### 12.4 실기기 점검 (iPhone, 배포 후)
@@ -343,13 +361,16 @@ iOS 숫자 키보드와 편집 시트, VoiceOver로 세트 기록·휴식 안내
 | `src/components/SetTable.tsx`, `SetEditor.tsx`, `ProgramChips.tsx` (신규) | 세트 표, 편집 시트, 칩 줄 |
 | `src/components/LibraryDialog.tsx` | 레지스트리 목록, 배지 `4×4`/`D1`–`D4`/`MY`, 근력 행 요약(`6개 운동 · 18세트`), R1 편집 버튼 숨김 |
 | `src/components/ProgramOverview.tsx`, `ProgramEditor.tsx` | `IntervalProgram`만 받도록 타입 좁힘(근력은 렌더하지 않음) |
-| `src/components/SetLogSheet.tsx` (신규) | 세트 기록 시트(전체 슬롯 보기·수정·건너뛴 세트 기록) |
+| `src/components/SetLogSheet.tsx` (신규) | 세트 기록 시트(전체 슬롯 보기, 행 안에서 인라인 편집 — 모달 안에 모달을 띄우지 않음, 건너뛴 세트 기록) |
+| `src/components/Modal.tsx` | 닫을 때 원래 버튼이 사라졌으면 `[data-primary-action]`으로 포커스 |
 | `src/components/HistoryDialog.tsx` | 기록 유니온 집계·표시 |
 | `src/components/SettingsDialog.tsx` | 무게 단위 |
 | `src/components/GuideDialog.tsx` | 근력 안전 안내(준비 세트, 통증 시 중지, 무리한 중량 금지) |
 | `src/i18n/{ko,en}.ts` | `strength`, `builtInStrength` 영역 |
 | `src/styles.css` | 칩 줄 예산, 근력 카드(`.timer-card` 공유)·세트 표·입력 카드·편집 시트·되돌리기 토스트 위치·가로 배치, Oswald `unicode-range` |
-| `e2e/strength.spec.ts` (신규), `src/lib/strength.test.ts` (신규) | §12 |
+| `e2e/strength.spec.ts`, `src/lib/strength.test.ts`, `src/hooks/useWorkout.test.ts` (신규) | §12 (저장 횟수 hook 테스트 포함) |
+| 기존 테스트 `e2e/app.spec.ts`, `src/lib/storage.test.ts`, `src/lib/timer.test.ts` | §12.3 목록만 |
+| `README.md`, `docs/architecture.md`, `docs/design-references.md` | 근력 루틴 기능, 저장 봉투·상태 기계, SmartGym 참고 범위 |
 
 ## 14. 확인이 필요한 결정 (기본값으로 진행하고 나중에 바꿀 수 있음)
 
