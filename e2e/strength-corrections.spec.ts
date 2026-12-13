@@ -410,7 +410,7 @@ test('built-in and custom strength programs export valid round-trippable JSON', 
   await setup(page)
   await importRoutine(page, routine())
   await page.getByRole('button', { name: '프로그램', exact: true }).click()
-  for (const item of [page.locator('.library-item').nth(1), page.locator('.library-item').last()]) {
+  for (const item of [page.locator('.library-item.library-strength').first(), page.locator('.library-item').last()]) {
     const download = page.waitForEvent('download')
     await item.getByRole('button', { name: /내보내기$/ }).click()
     const file = await download
