@@ -49,7 +49,7 @@ test('English library, editor and history read naturally', async ({ page }) => {
   await page.getByRole('button', { name: 'Programs', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'What will you do today?' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Select Norwegian 4×4' })).toContainText('40 min · 9 steps')
-  await page.getByRole('button', { name: 'Copy & edit' }).click()
+  await page.getByRole('button', { name: 'Copy & edit' }).first().click()
   await expect(page.getByLabel('Program name')).toHaveValue('Norwegian 4×4 (my copy)')
   await expect(page.getByLabel('Step 2 name')).toHaveValue('Hard 1')
   await expect(page.getByLabel('Step 2 type')).toHaveValue('work')

@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { BUILT_IN_PROGRAMS, parseProgram, type StrengthProgram } from '../src/lib/programs'
+import { BUILT_IN_STRENGTH_PROGRAMS, parseProgram, type StrengthProgram } from '../src/lib/programs'
 import { createStrengthSession } from '../src/lib/strength'
 
 const storageKey = 'four-by-four:v1:workout'
@@ -26,7 +26,7 @@ async function state(page: Page) { return page.evaluate((key) => JSON.parse(loca
 async function importRoutine(page: Page, program: StrengthProgram) {
   await page.getByRole('button', { name: /^(프로그램|Programs)$/ }).click()
   await page.locator('input[type="file"]').setInputFiles({ name: 'routine.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(program)) })
-  await expect(page.locator('.library-item')).toHaveCount(6)
+  await expect(page.locator('.library-item')).toHaveCount(7)
   await expect(page.locator('.library-item').last()).toContainText(program.name)
   await page.locator('.library-item').last().locator('.library-select').click()
 }
@@ -450,7 +450,7 @@ test('landscape long previous values and larger text do not overlap the undo slo
 
 for (const size of [{ width: 440, height: 956 }, { width: 320, height: 740 }, { width: 956, height: 440 }]) {
   test(`undo layout and set-log editor stay usable at ${size.width}×${size.height}`, async ({ page }, info) => {
-    const program = BUILT_IN_PROGRAMS[1] as StrengthProgram
+    const program = BUILT_IN_STRENGTH_PROGRAMS[0]
     const session = createStrengthSession(program)
     Object.assign(session, { id: 'screenshot-day-one', status: 'running', startedAt: now - 2_400_000, anchorAt: now, activeMs: 2_400_000, cursor: { exercise: 5, set: 1 } })
     session.slots = session.slots.map((row, exercise) => row.map((_, set) => exercise === 5 && set >= 1 ? { s: 'pending' } : { s: 'done', reps: 8, weight: 40, unit: 'kg', at: now - 1000 }))
