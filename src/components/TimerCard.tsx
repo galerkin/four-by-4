@@ -1,6 +1,6 @@
 import { ArrowRight, Check, ChevronDown, Heart, Pause, Play, RotateCcw, SkipForward, Volume2, VolumeX } from 'lucide-react'
 import { useT } from '../i18n'
-import { compactTime, formatTime } from '../lib/programs'
+import { compactTime, formatTime, K20_PROGRAM } from '../lib/programs'
 import { FocusTimer } from './FocusTimer'
 import { heartRateRange, type HeartProfile } from '../lib/storage'
 import { type Session, type sessionPosition } from '../lib/timer'
@@ -29,6 +29,7 @@ export function TimerCard({ session, position, onToggle, onReset, onSkip, onProg
   const idle = session.status === 'idle'
   // While a workout is under way, show only: remaining time, phase bar, next step, controls, sound.
   const focus = active || session.status === 'paused'
+  const showFocusHeading = focus && session.program.id === K20_PROGRAM.id
   const next = steps[stepIndex + 1]
   const bpm = profile && step.target ? heartRateRange(profile, step.target) : null
   const works = steps.filter((item) => item.kind === 'work')
@@ -46,7 +47,7 @@ export function TimerCard({ session, position, onToggle, onReset, onSkip, onProg
       </div>
       <div className="stage-panel">
         {!complete && !focus && <span className="step-count">{count}</span>}
-        <h2 className={focus ? 'sr-only' : ''}>{complete ? (session.skippedStages ? tx.partialTitle : tx.doneTitle) : step.name}</h2>
+        <h2 className={focus ? (showFocusHeading ? 'focus-step-name' : 'sr-only') : ''}>{complete ? (session.skippedStages ? tx.partialTitle : tx.doneTitle) : step.name}</h2>
         {complete
           ? <div className="completion-display"><span className="completion-check"><Check size={44} strokeWidth={1.8} /></span><strong>{session.skippedStages ? tx.partialLabel : tx.doneLabel}</strong></div>
           : focus

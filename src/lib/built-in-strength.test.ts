@@ -28,7 +28,7 @@ const fixtures: ExerciseFixture[][] = [
     ['d3-lying-tri', 'Lying Dumbbell Triceps Extension', 'Lying Dumbbell Triceps Extension', 3, 10, 12, 90, 'perHand'],
   ],
   [
-    ['d4-pendulum', 'Pendulum Squat', 'Pendulum Squat', 4, 8, 10, 150, 'total'],
+    ['d4-pendulum', 'Hack Squat', 'Hack Squat', 4, 8, 10, 150, 'total'],
     ['d4-leg-curl', 'Seated Leg Curl', 'Seated Leg Curl', 3, 10, 12, 90, 'total'],
     ['d4-pulldown', 'Cable Straight-Arm Pulldown', 'Cable Straight-Arm Pulldown', 3, 12, 15, 90, 'total'],
     ['d4-hammer', 'Dumbbell Hammer Curl', 'Dumbbell Hammer Curl', 3, 10, 12, 90, 'perHand'],
@@ -42,7 +42,7 @@ afterEach(() => setLanguage('ko'))
 
 describe('built-in strength registry', () => {
   it('registers exactly 4×4 and the four days, with 22 distinct exercises', () => {
-    expect(BUILT_IN_PROGRAMS.map((program) => program.id)).toEqual(['norwegian-4x4', 'strength-day-1', 'strength-day-2', 'strength-day-3', 'strength-day-4'])
+    expect(BUILT_IN_PROGRAMS.map((program) => program.id)).toEqual(['norwegian-4x4', 'k20-kettlebell', 'strength-day-1', 'strength-day-2', 'strength-day-3', 'strength-day-4'])
     expect(BUILT_IN_PROGRAMS[0]).toBe(NORWEGIAN_PROGRAM)
     expect(routines.map((program) => program.exercises.length)).toEqual([6, 5, 5, 6])
     const ids = routines.flatMap((program) => program.exercises.map((exercise) => exercise.id))

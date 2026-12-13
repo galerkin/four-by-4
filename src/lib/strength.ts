@@ -380,3 +380,10 @@ export function consumeRestCue(session: StrengthSession, consumed: string | null
   return { key, play: !!(key && key !== consumed && event?.cause === 'expired' && session.status === 'running'
     && now >= event.endedAt && now - event.endedAt <= 2000 && sound && visible) }
 }
+
+export function exerciseYoutubeUrl(name: string): string {
+  const trimmed = name.trim()
+  if (!trimmed) return 'https://www.youtube.com/'
+  const query = /[가-힣]/.test(trimmed) ? `${trimmed} 운동 자세` : `${trimmed} exercise form`
+  return `https://www.youtube.com/results?${new URLSearchParams({ search_query: query })}`
+}

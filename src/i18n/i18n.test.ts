@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { formatDuration, localizeProgram, NORWEGIAN_PROGRAM, norwegianProgram, parseProgram } from '../lib/programs'
+import { formatDuration, K20_PROGRAM, localizeProgram, NORWEGIAN_PROGRAM, norwegianProgram, parseProgram } from '../lib/programs'
 import { en } from './en'
 import { DICTIONARIES, getLanguage, parseLanguage, setLanguage } from './index'
 import { ko } from './ko'
@@ -54,6 +54,12 @@ describe('i18n', () => {
     const localized = localizeProgram(NORWEGIAN_PROGRAM)
     expect(localized.steps[1].name).toBe('Hard 1')
     expect(localized.steps.map((step) => step.durationSeconds)).toEqual(NORWEGIAN_PROGRAM.steps.map((step) => step.durationSeconds))
+    const localizedK20 = localizeProgram(K20_PROGRAM)
+    expect(localizedK20.name).toBe('K20 Kettlebell')
+    expect(localizedK20.steps[0].name).toBe('Hand to Hand Swing')
+    expect(localizedK20.steps[1].name).toBe('Rest')
+    expect(localizedK20.steps.at(-1)?.name).toBe('Cool-down')
+    expect(localizedK20.steps.map((step) => step.durationSeconds)).toEqual(K20_PROGRAM.steps.map((step) => step.durationSeconds))
     const custom = { ...NORWEGIAN_PROGRAM, id: 'custom-x', name: '내 운동' }
     expect(localizeProgram(custom)).toBe(custom)
   })

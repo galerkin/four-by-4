@@ -13,7 +13,7 @@ const fixture = (overrides: Partial<StrengthProgram> = {}): StrengthProgram => (
 async function importRoutine(page: Page, program: StrengthProgram) {
   await page.getByRole('button', { name: /^(프로그램|Programs)$/ }).click()
   await page.locator('input[type="file"]').setInputFiles({ name: 'routine.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(program)) })
-  await expect(page.locator('.library-item')).toHaveCount(6)
+  await expect(page.locator('.library-item')).toHaveCount(7)
   const item = page.locator('.library-item').last()
   await expect(item.locator('.library-symbol')).toHaveText('MY')
   await expect(item.getByRole('button', { name: /^(편집|Edit|Copy & edit)$/ })).toHaveCount(0)
@@ -77,18 +77,18 @@ async function noInputOverflow(page: Page) {
 }
 
 for (const height of [956, 780]) {
-  test(`five program chips and Day 1 start list fit 440×${height}`, async ({ page }, info) => {
+  test(`six program chips and Day 1 start list fit 440×${height}`, async ({ page }, info) => {
     await page.setViewportSize({ width: 440, height })
     await setup(page)
     const chips = page.locator('.program-chips button')
-    await expect(chips).toHaveCount(5)
+    await expect(chips).toHaveCount(6)
     for (const chip of await chips.all()) {
       expect((await chip.boundingBox())!.height).toBeGreaterThanOrEqual(44)
       const box = (await chip.boundingBox())!
       expect(box.y + box.height).toBeLessThanOrEqual(height)
     }
     await dayOne(page)
-    await expect(chips.nth(1)).toHaveAttribute('aria-pressed', 'true')
+    await expect(chips.nth(2)).toHaveAttribute('aria-pressed', 'true')
     await expect(page.locator('.strength-exercises li')).toHaveCount(6)
     await expect(page.locator('.strength-summary')).toHaveText('6개 운동 · 18세트 · 약 47분')
     expect(await page.locator('.strength-exercises').evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true)
@@ -282,16 +282,16 @@ test('cross-exercise rest, zero-rest labels, finished-exercise navigation and pa
   await expect(page.locator('.strength-idle .program-picker')).toContainText('Day 2')
 })
 
-test('library exposes five built-ins, selects strength, and deleting the active import falls back to 4×4', async ({ page }) => {
+test('library exposes six built-ins, selects strength, and deleting the active import falls back to 4×4', async ({ page }) => {
   await setup(page)
   await page.getByRole('button', { name: '프로그램', exact: true }).click()
-  await expect(page.locator('.library-symbol')).toHaveText(['4×4', 'D1', 'D2', 'D3', 'D4'])
-  await expect(page.getByRole('button', { name: '복사해서 수정', exact: true })).toHaveCount(1)
+  await expect(page.locator('.library-symbol')).toHaveText(['4×4', 'K20', 'D1', 'D2', 'D3', 'D4'])
+  await expect(page.getByRole('button', { name: '복사해서 수정', exact: true })).toHaveCount(2)
   await expect(page.getByText('근력 루틴 편집은 준비 중이에요.', { exact: true })).toHaveCount(1)
   await expect(page.locator('.library-strength .library-item-actions')).toHaveCount(4)
   await expect(page.locator('.library-strength').getByRole('button', { name: /복사해서 수정|^수정$/ })).toHaveCount(0)
   await expect(page.locator('.library-strength').getByRole('button', { name: /내보내기$/ })).toHaveCount(4)
-  const day3 = page.locator('.library-item').nth(3)
+  const day3 = page.locator('.library-item').nth(4)
   await expect(day3).toContainText('5개 운동 · 16세트')
   await day3.locator('.library-select').click()
   await expect(page.locator('.strength-idle .program-picker')).toContainText('Day 3')
@@ -307,7 +307,7 @@ test('library exposes five built-ins, selects strength, and deleting the active 
   await expect(page.locator('.library-item.selected')).toContainText('Test strength')
   await page.getByRole('button', { name: 'Test strength 삭제' }).click()
   await page.getByRole('button', { name: '프로그램 삭제', exact: true }).click()
-  await expect(page.locator('.library-item')).toHaveCount(5)
+  await expect(page.locator('.library-item')).toHaveCount(6)
   await expect(page.locator('.library-item.selected')).toContainText('노르웨지안 4×4')
   await page.getByRole('button', { name: '닫기', exact: true }).click()
   await expect(page.getByRole('timer')).toHaveText('10:00')
@@ -671,3 +671,17 @@ for (const language of ['ko', 'en']) {
     })
   }
 }
+
+test('K20 shows the active exercise name while running and transitioning between intervals', async ({ page }) => {
+  await setup(page)
+  await page.locator('.program-chips button', { hasText: 'K20' }).click()
+  await expect(page.locator('.stage-panel h2')).toHaveText('Hand to Hand Swing')
+  await page.getByRole('button', { name: '운동 시작', exact: true }).click()
+  const activeHeading = page.locator('.timer-card.is-focus .stage-panel h2.focus-step-name')
+  await expect(activeHeading).toBeVisible()
+  await expect(activeHeading).toHaveText('Hand to Hand Swing')
+  await page.clock.fastForward(40_500)
+  await expect(activeHeading).toHaveText('휴식')
+  await page.clock.fastForward(20_500)
+  await expect(activeHeading).toHaveText('Walkout Push Up')
+})

@@ -167,7 +167,7 @@ test('creates, edits, reorders, exports and deletes a custom block program', asy
   expect(json.steps[0].kind).toBe('recovery')
   await page.getByRole('button', { name: '수정한 프로그램 삭제' }).click()
   await page.getByRole('button', { name: '프로그램 삭제', exact: true }).click()
-  await expect(page.locator('.library-item')).toHaveCount(5)
+  await expect(page.locator('.library-item')).toHaveCount(6)
   await page.getByRole('button', { name: '닫기', exact: true }).click()
   await expect(page.getByRole('timer')).toHaveText('10:00')
 })

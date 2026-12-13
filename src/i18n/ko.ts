@@ -18,6 +18,26 @@ export const ko = {
       cooldown: '천천히 걸으며 마무리해요. 호흡이 편안해질 때까지.',
     },
   },
+  builtInK20: {
+    name: 'K20 케틀벨',
+    description: '케틀벨 하나로 20분 전신 운동. 40초 운동·20초 휴식, 5개 운동 2라운드씩 두 파트로 진행해요.',
+    rest: '휴식',
+    restCue: '호흡을 고르고 다음 동작을 준비해요.',
+    cooldown: '쿨다운',
+    cooldownCue: '호흡을 천천히 가라앉히며 20분 운동을 마무리해요.',
+    exercises: {
+      'hand-to-hand-swing': { name: 'Hand to Hand Swing', cue: '힙 힌지로 스윙하며 정점에서 손을 자연스럽게 바꿔 잡아요.' },
+      'walkout-push-up': { name: 'Walkout Push Up', cue: '손으로 걸어 나가 푸시업하고 몸통을 안정적으로 유지하며 돌아와요.' },
+      'row-r': { name: 'Row (R)', cue: '오른팔로 몸통 반동 없이 등 쪽으로 당겨요.' },
+      'row-l': { name: 'Row (L)', cue: '왼팔로 몸통 반동 없이 등 쪽으로 당겨요.' },
+      burpee: { name: 'Burpee', cue: '전력 질주보다 40초 동안 유지할 수 있는 일정한 리듬으로 움직여요.' },
+      'dbl-clean-press': { name: 'Double Clean & Press', cue: '클린으로 랙 자세를 만든 뒤 코어를 단단히 잡고 머리 위로 밀어 올려요.' },
+      'kneeling-get-up-r': { name: 'Kneeling Get Up (R)', cue: '오른쪽 무릎부터 안정적으로 일어나고 천천히 내려와요.' },
+      'kneeling-get-up-l': { name: 'Kneeling Get Up (L)', cue: '왼쪽 무릎부터 안정적으로 일어나고 천천히 내려와요.' },
+      'alternating-clean': { name: 'Alternating Clean', cue: '좌우를 번갈아 케틀벨을 몸 가까이 붙여 클린해요.' },
+      'side-to-side-push-up': { name: 'Side to Side Push Up', cue: '좌우로 체중을 옮기며 제어된 속도로 푸시업해요.' },
+    },
+  },
   builtInStrength: {
     routines: {
       'strength-day-1': { name: 'Day 1 – 상체 1', description: '어깨·등·가슴과 팔을 위한 상체 근력 루틴.' },
@@ -87,6 +107,7 @@ export const ko = {
     invalidWeight: (max: number, unit: string) => `무게는 0–${max}${unit}, 소수 둘째 자리까지 입력해 주세요.`,
     invalidReps: '횟수는 1–100 사이의 정수로 입력해 주세요.',
     decrease: (label: string) => `${label} 줄이기`, increase: (label: string) => `${label} 늘리기`,
+    youtubeLink: (name: string) => `${name} 유튜브에서 보기`,
   },
   generated: {
     warmup: '워밍업',

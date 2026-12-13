@@ -7,6 +7,7 @@ import { formatWeight } from '../lib/formatWeight'
 import { convertWeight, MAX_WEIGHT, nextCursor, prefillSet, SET_COOLDOWN_MS, WEIGHT_STEP, type Cursor, type SetValues, type StrengthAction, type StrengthSession, type WeightUnit, type strengthPosition } from '../lib/strength'
 import type { WorkoutRecord } from '../lib/timer'
 import { FocusTimer } from './FocusTimer'
+import { ExerciseLink } from './ExerciseLink'
 import { Modal } from './Modal'
 import { SetEditor } from './SetEditor'
 import { SetTable } from './SetTable'
@@ -181,7 +182,7 @@ export function StrengthCard({ session, position, history, unit, now, sound, wak
       <h2 className="strength-summary">{tx.summary(program.exercises.length, total, estimatedStrengthMinutes(program))}</h2>
       <ExerciseList>{program.exercises.map((item, index) => {
         const previous = prefillSet(session, { exercise: index, set: 0 }, history, unit).previous
-        return <li key={item.id}><strong title={item.name}>{item.name}</strong><span>{tx.prescription(item.sets, item.reps.min, item.reps.max)}{previous && previous.weight !== null && <> · {tx.previous(weightText(previous.weight, item.load, previous.unit))}</>}</span></li>
+        return <li key={item.id}><strong title={item.name}><ExerciseLink name={item.name} iconSize={13} /></strong><span>{tx.prescription(item.sets, item.reps.min, item.reps.max)}{previous && previous.weight !== null && <> · {tx.previous(weightText(previous.weight, item.load, previous.unit))}</>}</span></li>
       })}</ExerciseList>
       {wakeWarning && <p className="timer-warning">{text.timer.wakeWarning}</p>}
       <button className="start-button strength-start" data-primary-action aria-disabled={primaryLocked || undefined} onClick={runPrimary}><Play size={21} fill="currentColor" />{text.timer.start}</button>
@@ -189,7 +190,7 @@ export function StrengthCard({ session, position, history, unit, now, sound, wak
     {screen === 'set' && <>
       <div className="strength-set-details">
         <div className="strength-exercise-heading">
-          <h2 title={exercise.name}>{exercise.name}</h2>
+          <h2 title={exercise.name}><ExerciseLink name={exercise.name} iconSize={18} /></h2>
           <p>{tx.prescription(exercise.sets, exercise.reps.min, exercise.reps.max)} · {tx.restDuration(compactTime(formatTime(exercise.restSeconds)))} · {tx.load[exercise.load]}{exercise.side && ` · ${tx.side}`}</p>
         </div>
         <SetTable slots={slots} current={cursor.set} target={tx.repsRange(exercise.reps.min, exercise.reps.max)}

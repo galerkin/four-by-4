@@ -21,6 +21,26 @@ export const en: Messages = {
       cooldown: 'Walk it out slowly until your breathing feels easy.',
     },
   },
+  builtInK20: {
+    name: 'K20 Kettlebell',
+    description: '20-minute full-body workout with one kettlebell. 40s on, 20s off — two 10-minute parts of five exercises.',
+    rest: 'Rest',
+    restCue: 'Catch your breath and get ready for the next movement.',
+    cooldown: 'Cool-down',
+    cooldownCue: 'Let your breathing settle as you finish the 20-minute session.',
+    exercises: {
+      'hand-to-hand-swing': { name: 'Hand to Hand Swing', cue: 'Drive from the hips and switch hands smoothly at the top.' },
+      'walkout-push-up': { name: 'Walkout Push Up', cue: 'Walk out into a steady plank, perform a push-up and walk back up.' },
+      'row-r': { name: 'Row (R)', cue: 'Pull with your right arm toward your hip without twisting your torso.' },
+      'row-l': { name: 'Row (L)', cue: 'Pull with your left arm toward your hip without twisting your torso.' },
+      burpee: { name: 'Burpee', cue: 'Keep a steady, repeatable rhythm rather than sprinting.' },
+      'dbl-clean-press': { name: 'Double Clean & Press', cue: 'Clean smoothly into the rack position, brace and press overhead.' },
+      'kneeling-get-up-r': { name: 'Kneeling Get Up (R)', cue: 'Step up and lower back down with control, leading with your right side.' },
+      'kneeling-get-up-l': { name: 'Kneeling Get Up (L)', cue: 'Step up and lower back down with control, leading with your left side.' },
+      'alternating-clean': { name: 'Alternating Clean', cue: 'Alternate sides while keeping the bell close to your body.' },
+      'side-to-side-push-up': { name: 'Side to Side Push Up', cue: 'Shift your weight side to side with controlled push-up reps.' },
+    },
+  },
   builtInStrength: {
     routines: {
       'strength-day-1': { name: 'Day 1 – Upper 1', description: 'An upper-body strength routine for shoulders, back, chest and arms.' },
@@ -90,6 +110,7 @@ export const en: Messages = {
     invalidWeight: (max, unit) => `Enter a weight from 0 to ${max} ${unit}, with up to two decimal places.`,
     invalidReps: 'Enter a whole number from 1 to 100.',
     decrease: (label) => `Decrease ${label.toLowerCase()}`, increase: (label) => `Increase ${label.toLowerCase()}`,
+    youtubeLink: (name) => `Watch ${name} on YouTube`,
   },
   generated: {
     warmup: 'Warm-up',

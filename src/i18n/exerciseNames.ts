@@ -17,7 +17,8 @@ export const EXERCISE_NAMES = {
   'd3-incline': 'Incline Dumbbell Press',
   'd3-incline-curl': 'Seated Incline Dumbbell Curl',
   'd3-lying-tri': 'Lying Dumbbell Triceps Extension',
-  'd4-pendulum': 'Pendulum Squat',
+  // Keep the original ID so existing workout history and prefill matching stay intact.
+  'd4-pendulum': 'Hack Squat',
   'd4-leg-curl': 'Seated Leg Curl',
   'd4-pulldown': 'Cable Straight-Arm Pulldown',
   'd4-hammer': 'Dumbbell Hammer Curl',

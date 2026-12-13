@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { BUILT_IN_STRENGTH_PROGRAMS, type StrengthProgram } from './programs'
 import { parseHistory } from './timer'
-import { classify, consumeRestCue, convertWeight, createStrengthSession, MAX_STRENGTH_MS, nextCursor, nextStrengthDay, parseStrengthRecord, parseStrengthSession, prefillSet, reduceStrength, restCueKey, serializeStrength, settleStrength, strengthPosition, tickStrength, toStrengthRecord, validSetValues, type RecordSlot, type SetValues, type StrengthAction, type StrengthRecord, type StrengthSession } from './strength'
+import { classify, consumeRestCue, convertWeight, createStrengthSession, exerciseYoutubeUrl, MAX_STRENGTH_MS, nextCursor, nextStrengthDay, parseStrengthRecord, parseStrengthSession, prefillSet, reduceStrength, restCueKey, serializeStrength, settleStrength, strengthPosition, tickStrength, toStrengthRecord, validSetValues, type RecordSlot, type SetValues, type StrengthAction, type StrengthRecord, type StrengthSession } from './strength'
 
 const T = 100_000
 const values: SetValues = { reps: 8, weight: 40, unit: 'kg' }
@@ -328,5 +328,15 @@ describe('rest cue event consumption', () => {
     expect(restCueKey(act(completed, { type: 'select', program: BUILT_IN_STRENGTH_PROGRAMS[1] }))).toBeNull()
     // A mount consumes whatever event was produced by background recovery.
     expect(consumeRestCue(expired, restCueKey(expired), T + 1000, true, true).play).toBe(false)
+  })
+
+  it('builds YouTube search links for English, Korean and blank exercise names', () => {
+    expect(exerciseYoutubeUrl('Barbell Overhead Press')).toBe(
+      'https://www.youtube.com/results?search_query=Barbell+Overhead+Press+exercise+form',
+    )
+    expect(exerciseYoutubeUrl('  스쿼트  ')).toBe(
+      `https://www.youtube.com/results?${new URLSearchParams({ search_query: '스쿼트 운동 자세' })}`,
+    )
+    expect(exerciseYoutubeUrl('   ')).toBe('https://www.youtube.com/')
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compactTime, createIntervalSteps, formatDuration, formatTime, importProgram, MAX_STEPS, NORWEGIAN_PROGRAM, parseProgram, totalSeconds } from './programs'
+import { compactTime, createIntervalSteps, formatDuration, formatTime, importProgram, K20_PROGRAM, MAX_STEPS, NORWEGIAN_PROGRAM, parseProgram, totalSeconds } from './programs'
 import { parseLibrary, saveToLibrary } from './library'
 
 const copy = () => structuredClone(NORWEGIAN_PROGRAM)
@@ -10,6 +10,16 @@ describe('program schema and default protocol', () => {
     expect(NORWEGIAN_PROGRAM.steps.map((step) => step.durationSeconds)).toEqual([600, 240, 180, 240, 180, 240, 180, 240, 300])
     expect(NORWEGIAN_PROGRAM.steps.filter((step) => step.kind === 'work')).toHaveLength(4)
     expect(parseProgram(copy())).toEqual(NORWEGIAN_PROGRAM)
+  })
+  it('defines the built-in K20 kettlebell interval program for exactly 20 minutes (40s on / 20s off)', () => {
+    expect(totalSeconds(K20_PROGRAM)).toBe(1200)
+    expect(K20_PROGRAM.steps).toHaveLength(40)
+    expect(K20_PROGRAM.steps.filter((step) => step.kind === 'work')).toHaveLength(20)
+    expect(K20_PROGRAM.steps.filter((step) => step.kind === 'recovery')).toHaveLength(19)
+    expect(K20_PROGRAM.steps.filter((step) => step.kind === 'cooldown')).toHaveLength(1)
+    expect(K20_PROGRAM.steps.filter((step) => step.kind === 'work').every((step) => step.durationSeconds === 40)).toBe(true)
+    expect(K20_PROGRAM.steps.filter((step) => step.kind !== 'work').every((step) => step.durationSeconds === 20)).toBe(true)
+    expect(parseProgram(structuredClone(K20_PROGRAM))).toEqual(K20_PROGRAM)
   })
   it('builds arbitrary intervals without a recovery after the final round', () => {
     const steps = createIntervalSteps({ warmup: 0, work: 30, recovery: 15, rounds: 3, cooldown: 0 })

@@ -113,6 +113,54 @@ export function norwegianProgram(): IntervalProgram {
 /** The built-in program as first loaded (Korean is the default language). */
 export const NORWEGIAN_PROGRAM: IntervalProgram = norwegianProgram()
 
+const K20_ID = 'k20-kettlebell'
+type K20ExerciseKey = keyof ReturnType<typeof t>['builtInK20']['exercises']
+const K20_PARTS: readonly (readonly K20ExerciseKey[])[] = [
+  ['hand-to-hand-swing', 'walkout-push-up', 'row-r', 'row-l', 'burpee'],
+  ['dbl-clean-press', 'kneeling-get-up-r', 'kneeling-get-up-l', 'alternating-clean', 'side-to-side-push-up'],
+]
+
+/** The built-in K20 20-minute kettlebell interval program (40s work / 20s rest, 2 rounds × 2 parts). */
+export function k20Program(): IntervalProgram {
+  const text = t().builtInK20
+  const steps: ProgramStep[] = []
+  K20_PARTS.forEach((exercises, partIndex) => {
+    for (let round = 1; round <= 2; round++) {
+      exercises.forEach((key, exerciseIndex) => {
+        const entry = text.exercises[key]
+        const prefix = `p${partIndex + 1}-r${round}-${exerciseIndex + 1}`
+        const isLast = partIndex === K20_PARTS.length - 1 && round === 2 && exerciseIndex === exercises.length - 1
+        steps.push({
+          id: `${prefix}-work`,
+          kind: 'work',
+          name: entry.name,
+          durationSeconds: 40,
+          cue: entry.cue,
+          target: { min: 75, max: 85 },
+        })
+        steps.push(isLast ? {
+          id: 'cooldown',
+          kind: 'cooldown',
+          name: text.cooldown,
+          durationSeconds: 20,
+          cue: text.cooldownCue,
+          target: { min: 60, max: 70 },
+        } : {
+          id: `${prefix}-rest`,
+          kind: 'recovery',
+          name: text.rest,
+          durationSeconds: 20,
+          cue: text.restCue,
+          target: { min: 60, max: 70 },
+        })
+      })
+    }
+  })
+  return { schemaVersion: 1, id: K20_ID, name: text.name, description: text.description, steps }
+}
+
+export const K20_PROGRAM: IntervalProgram = k20Program()
+
 function strengthExercise(
   id: keyof ReturnType<typeof t>['builtInStrength']['exercises'],
   sets: number, min: number, max: number, restSeconds: number,
@@ -162,7 +210,7 @@ export const BUILT_IN_STRENGTH_PROGRAMS: readonly StrengthProgram[] = Object.fre
 ])
 
 /** Registry for identity/protection/localization; UI exposure is deliberately separate. */
-export const BUILT_IN_PROGRAMS: readonly Program[] = Object.freeze([NORWEGIAN_PROGRAM, ...BUILT_IN_STRENGTH_PROGRAMS])
+export const BUILT_IN_PROGRAMS: readonly Program[] = Object.freeze([NORWEGIAN_PROGRAM, K20_PROGRAM, ...BUILT_IN_STRENGTH_PROGRAMS])
 export const isBuiltInId = (id: string) => BUILT_IN_PROGRAMS.some((program) => program.id === id)
 
 /**
@@ -185,7 +233,7 @@ export function localizeProgram<T extends Program>(program: T): T {
       }),
     }
   }
-  const localized = norwegianProgram()
+  const localized = program.id === K20_ID ? k20Program() : norwegianProgram()
   const byId = new Map(localized.steps.map((step) => [step.id, step]))
   return { ...program, name: localized.name, description: localized.description, steps: program.steps.map((step) => ({ ...step, name: byId.get(step.id)?.name ?? step.name, cue: byId.get(step.id)?.cue ?? step.cue })) }
 }

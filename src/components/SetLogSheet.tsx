@@ -5,6 +5,7 @@ import { parseSetInput } from '../lib/strengthInput'
 import { formatWeight } from '../lib/formatWeight'
 import { useKeyboardViewport } from '../hooks/useKeyboardViewport'
 import type { WorkoutRecord } from '../lib/timer'
+import { ExerciseLink } from './ExerciseLink'
 import { Modal } from './Modal'
 
 export function SetLogSheet({ session, history, unit, initialEdit, returnFocusTo, onSave, onClose }: {
@@ -33,7 +34,7 @@ export function SetLogSheet({ session, history, unit, initialEdit, returnFocusTo
   }, [editing])
   return <Modal className="strength-modal set-log-sheet" title={tx.viewLog} subtitle={session.status === 'completed' ? tx.completedLogHelp : tx.logHelp} returnFocusTo={returnFocusTo} onClose={onClose}>
     <div ref={content} className="set-log-exercises">{session.program.exercises.map((exercise, exerciseIndex) => <section key={exercise.id} aria-labelledby={`${id}-${exerciseIndex}`}>
-      <h3 id={`${id}-${exerciseIndex}`}>{exercise.name}</h3>
+      <h3 id={`${id}-${exerciseIndex}`}><ExerciseLink name={exercise.name} iconSize={14} /></h3>
       <ol>{session.slots[exerciseIndex].map((entry, set) => {
         const slot = { exercise: exerciseIndex, set }
         const isEditing = editing?.exercise === exerciseIndex && editing.set === set

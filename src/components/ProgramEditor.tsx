@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ArrowDown, ArrowUp, Check, Copy, Heart, Plus, Repeat2, Trash2 } from 'lucide-react'
 import { newId } from '../lib/ids'
 import { t as messages, useT } from '../i18n'
-import { createIntervalSteps, formatDuration, MAX_STEPS, NORWEGIAN_PROGRAM, parseProgram, STEP_KINDS, type IntervalProgram, type ProgramStep, type StepKind } from '../lib/programs'
+import { createIntervalSteps, formatDuration, isBuiltInId, MAX_STEPS, parseProgram, STEP_KINDS, type IntervalProgram, type ProgramStep, type StepKind } from '../lib/programs'
 import { Modal } from './Modal'
 
 interface DraftStep {
@@ -26,7 +26,7 @@ function newStep(): DraftStep {
 export function ProgramEditor({ program, onSave, onClose }: { program: IntervalProgram | null; onSave: (program: IntervalProgram) => void; onClose: () => void }) {
   const all = useT()
   const text = all.editor
-  const copy = program?.id === NORWEGIAN_PROGRAM.id
+  const copy = Boolean(program && isBuiltInId(program.id))
   const [id] = useState(() => !program || copy ? newId('custom-') : program.id)
   const [name, setName] = useState(program ? copy ? text.copyName(program.name) : program.name : text.defaultName)
   const [description, setDescription] = useState(program?.description ?? '')
