@@ -840,3 +840,62 @@ body:has(.strength-card) { min-width: 0; }
 /* Strength guide: heading not smaller than its 15px body; no trailing divider. */
 .guide-strength .form-section-title { font-size: 17px; }
 .guide-strength .safety-note { border-bottom: 0; }
+
+/* exercise-figure */
+.fig { display: block; overflow: visible; --fig-ink: #111513; --fig-body: #b9c0bb; --fig-target: #e0413a; --fig-guide: #13a05a; --fig-trace: #2f7fd1; --fig-gear: #7d847f; }
+.fig line, .fig path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.fig .fig-floor { stroke: #d8ddd9; }
+.fig .fig-gear { stroke: var(--fig-gear); }
+.fig .fig-cable { stroke: var(--fig-gear); stroke-dasharray: 2 2; }
+.fig circle.fig-gear { fill: none; stroke-width: 1.6; }
+.fig .fig-fill { fill: color-mix(in srgb, var(--fig-gear) 22%, transparent); stroke: none; }
+.fig line.fig-fill { stroke: color-mix(in srgb, var(--fig-gear) 40%, transparent); }
+.fig .fig-pad { stroke: color-mix(in srgb, var(--fig-gear) 55%, transparent); }
+.fig circle.fig-pad, .fig rect.fig-pad { fill: color-mix(in srgb, var(--fig-gear) 45%, transparent); stroke: none; }
+.fig .fig-plate { stroke: var(--fig-gear); }
+.fig circle.fig-plate { fill: color-mix(in srgb, var(--fig-gear) 28%, transparent); stroke: var(--fig-gear); stroke-width: 1.5; }
+.fig .fig-body { stroke: var(--fig-body); }
+.fig .fig-far { opacity: .55; }
+.fig .fig-head { fill: var(--fig-body); }
+.fig .fig-target { stroke: var(--fig-target); }
+.fig .fig-target-fill { fill: var(--fig-target); }
+.fig .fig-glow { filter: blur(2.2px); opacity: .6; }
+.fig .fig-trace { stroke: var(--fig-trace); stroke-dasharray: .1 3.4; }
+.fig .fig-guide { stroke: var(--fig-guide); }
+.fig .fig-spine-flexion { stroke-dasharray: 3 2; }
+.fig .fig-guide-dash { stroke-dasharray: 3 2.5; }
+.fig .fig-guide-ring { fill: none; stroke: var(--fig-guide); stroke-width: 1.8; }
+.fig .fig-guide-dot { fill: var(--fig-guide); }
+.fig .fig-guide-text { fill: var(--fig-guide); font: 700 8px/1 system-ui, sans-serif; text-anchor: middle; dominant-baseline: middle; paint-order: stroke; stroke: white; stroke-width: 2.4px; }
+/* /exercise-figure */
+
+/* exercise guide */
+.strength-exercises li { display: flex; align-items: center; gap: 8px; }
+.strength-exercise-text { flex: 1; min-width: 0; }
+.strength-exercise-text > span { display: block; font-size: 15px; line-height: 20px; }
+.guide-button { flex: none; width: 44px; height: 44px; color: inherit; }
+.strength-exercise-title { display: flex; align-items: flex-start; gap: 4px; }
+.strength-exercise-title h2 { flex: 1; min-width: 0; }
+.strength-exercise-title .guide-button { margin-top: -2px; background: rgb(255 255 255 / .9); color: #111513; border-radius: 12px; }
+.exercise-guide-sheet .modal-inner { display: flex; flex-direction: column; gap: 14px; }
+.exercise-guide-sheet .modal-heading { margin-bottom: 0; }
+.exercise-figure { display: flex; justify-content: center; border-radius: 16px; background: #f3f5f3; padding: 10px 8px 4px; }
+.exercise-figure svg { width: min(220px, 62vw); height: auto; }
+.exercise-figure-still { gap: 4px; }
+.exercise-figure-still figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.exercise-figure-still svg { width: min(150px, 38vw); }
+.exercise-figure-still figcaption { font-size: 15px; color: #4b524e; }
+.guide-legend, .guide-source { font-size: 15px; line-height: 1.45; color: #4b524e; margin: 0; }
+.guide-cues { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.guide-cue { display: grid; grid-template-columns: 64px 1fr; gap: 8px; align-items: baseline; padding: 8px 10px; border-radius: 12px; font-size: 15px; line-height: 1.45; }
+.guide-cue dt { font-weight: 750; }
+.guide-cue dd { margin: 0; }
+.guide-cue-target { background: #fdecea; color: #8a1c17; }
+.guide-cue-form { background: #e7f6ee; color: #0d5a34; }
+.form-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; counter-reset: step; }
+.form-steps li { display: grid; grid-template-columns: 26px 1fr; column-gap: 10px; font-size: 15px; line-height: 1.5; counter-increment: step; }
+.form-steps li::before { content: counter(step); grid-row: span 2; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 750; background: #34373c; color: white; }
+.form-steps strong, .form-steps span { grid-column: 2; }
+.form-steps strong { font-size: 15px; }
+.guide-none, .guide-cue-text { font-size: 15px; line-height: 1.5; margin: 0; }
+.guide-youtube { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; text-decoration: none; font-size: 15px; }

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
-import { Check, ChevronDown, ChevronUp, MoreHorizontal, Pause, Play, RotateCcw, SkipForward, Volume2, VolumeX } from 'lucide-react'
+import { Check, ChevronDown, ChevronUp, Info, MoreHorizontal, Pause, Play, RotateCcw, SkipForward, Volume2, VolumeX } from 'lucide-react'
 import { useT } from '../i18n'
 import { compactTime, estimatedStrengthMinutes, formatTime } from '../lib/programs'
 import { newId } from '../lib/ids'
@@ -8,6 +8,7 @@ import { convertWeight, MAX_WEIGHT, nextCursor, prefillSet, SET_COOLDOWN_MS, WEI
 import type { WorkoutRecord } from '../lib/timer'
 import { FocusTimer } from './FocusTimer'
 import { ExerciseLink } from './ExerciseLink'
+import { ExerciseGuideSheet } from './ExerciseGuideSheet'
 import { Modal } from './Modal'
 import { SetEditor } from './SetEditor'
 import { SetTable } from './SetTable'
@@ -43,6 +44,11 @@ export function StrengthCard({ session, position, history, unit, now, sound, wak
     setDrafts({})
   }
   const [sheet, setSheet] = useState<'weight' | 'reps' | 'menu' | 'reset' | 'finishEarly' | 'log' | null>(null)
+  const [guideIndex, setGuideIndex] = useState<number | null>(null)
+  const guideExercise = guideIndex === null ? undefined : program.exercises[guideIndex]
+  const guideOpener = useRef<HTMLButtonElement | null>(null)
+  const guideButton = (index: number, name: string) => <button type="button" className="icon-button guide-button" aria-label={tx.guide.open(name)} aria-haspopup="dialog"
+    onClick={(event) => { guideOpener.current = event.currentTarget; setGuideIndex(index) }}><Info size={20} /></button>
   const [logEdit, setLogEdit] = useState<Cursor | null>(null)
   const [logFromMenu, setLogFromMenu] = useState(false)
   const openLog = (slot: Cursor | null, fromMenu = false) => {
@@ -182,7 +188,7 @@ export function StrengthCard({ session, position, history, unit, now, sound, wak
       <h2 className="strength-summary">{tx.summary(program.exercises.length, total, estimatedStrengthMinutes(program))}</h2>
       <ExerciseList>{program.exercises.map((item, index) => {
         const previous = prefillSet(session, { exercise: index, set: 0 }, history, unit).previous
-        return <li key={item.id}><strong title={item.name}><ExerciseLink name={item.name} iconSize={13} /></strong><span>{tx.prescription(item.sets, item.reps.min, item.reps.max)}{previous && previous.weight !== null && <> · {tx.previous(weightText(previous.weight, item.load, previous.unit))}</>}</span></li>
+        return <li key={item.id}><div className="strength-exercise-text"><strong title={item.name}><ExerciseLink name={item.name} iconSize={13} /></strong><span>{tx.prescription(item.sets, item.reps.min, item.reps.max)}{previous && previous.weight !== null && <> · {tx.previous(weightText(previous.weight, item.load, previous.unit))}</>}</span></div>{guideButton(index, item.name)}</li>
       })}</ExerciseList>
       {wakeWarning && <p className="timer-warning">{text.timer.wakeWarning}</p>}
       <button className="start-button strength-start" data-primary-action aria-disabled={primaryLocked || undefined} onClick={runPrimary}><Play size={21} fill="currentColor" />{text.timer.start}</button>
@@ -190,7 +196,7 @@ export function StrengthCard({ session, position, history, unit, now, sound, wak
     {screen === 'set' && <>
       <div className="strength-set-details">
         <div className="strength-exercise-heading">
-          <h2 title={exercise.name}><ExerciseLink name={exercise.name} iconSize={18} /></h2>
+          <div className="strength-exercise-title"><h2 title={exercise.name}>{exercise.name}</h2>{guideButton(cursor.exercise, exercise.name)}</div>
           <p>{tx.prescription(exercise.sets, exercise.reps.min, exercise.reps.max)} · {tx.restDuration(compactTime(formatTime(exercise.restSeconds)))} · {tx.load[exercise.load]}{exercise.side && ` · ${tx.side}`}</p>
         </div>
         <SetTable slots={slots} current={cursor.set} target={tx.repsRange(exercise.reps.min, exercise.reps.max)}
@@ -219,6 +225,7 @@ export function StrengthCard({ session, position, history, unit, now, sound, wak
     </RestPanel>}
     {complete && <CompletionPanel activeMs={position.activeMs} total={total} done={done.length} reps={done.reduce((sum, slot) => sum + slot.reps, 0)} locked={primaryLocked} onReset={runPrimary} onViewLog={() => openLog(null)}>{undo}</CompletionPanel>}
     <p className="sr-only" role="status">{undoText ? `${undoText}. ${status}` : status}</p>
+    {guideExercise && <ExerciseGuideSheet exercise={guideExercise} programId={program.id} returnFocusTo={guideOpener} onClose={() => setGuideIndex(null)} />}
     {sheet === 'log' && <SetLogSheet session={session} history={history} unit={unit} initialEdit={logEdit} returnFocusTo={logFromMenu ? more : undefined}
       onSave={(slot, values) => send({ type: 'recordSlot', slot, values, weightUnit: unit })} onClose={closeSheet} />}
     {(sheet === 'weight' || sheet === 'reps') && <SetEditor field={sheet} values={values} onSave={(value) => { setValues(value); setSheet(null) }} onClose={closeSheet} />}

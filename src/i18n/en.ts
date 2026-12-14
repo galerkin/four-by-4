@@ -1,4 +1,5 @@
 import { EXERCISE_NAMES } from './exerciseNames'
+import { EXERCISE_GUIDES_EN } from './exerciseGuides'
 import type { Messages } from './ko'
 
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`
@@ -111,7 +112,23 @@ export const en: Messages = {
     invalidReps: 'Enter a whole number from 1 to 100.',
     decrease: (label) => `Decrease ${label.toLowerCase()}`, increase: (label) => `Increase ${label.toLowerCase()}`,
     youtubeLink: (name) => `Watch ${name} on YouTube`,
+    guide: {
+      open: (name) => `${name} form guide`,
+      title: 'Form guide',
+      target: 'Target',
+      spine: 'Spine',
+      joint: 'Joint',
+      steps: ['Setup', 'Movement', 'Watch out'],
+      legend: 'Red shows the main muscles, green the posture to keep, and the blue dots the movement path.',
+      figure: (name) => `${name} start and end positions`,
+      start: 'Start',
+      end: 'End',
+      youtube: 'Watch on YouTube',
+      none: 'No illustrated guide for this exercise yet. Check the form on video.',
+      source: 'Cues summarized from the first YouTube search result.',
+    },
   },
+  exerciseGuides: EXERCISE_GUIDES_EN,
   generated: {
     warmup: 'Warm-up',
     work: (round) => `Work ${round}`,

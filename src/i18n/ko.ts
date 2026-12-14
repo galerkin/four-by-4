@@ -1,4 +1,5 @@
 import { EXERCISE_NAMES } from './exerciseNames'
+import { EXERCISE_GUIDES_KO } from './exerciseGuides'
 // Korean is the source language. `en.ts` must provide the same shape (enforced by the Messages type).
 export const ko = {
   meta: { title: 'four by four — 오늘의 움직임', locale: 'ko-KR' },
@@ -108,7 +109,23 @@ export const ko = {
     invalidReps: '횟수는 1–100 사이의 정수로 입력해 주세요.',
     decrease: (label: string) => `${label} 줄이기`, increase: (label: string) => `${label} 늘리기`,
     youtubeLink: (name: string) => `${name} 유튜브에서 보기`,
+    guide: {
+      open: (name: string) => `${name} 운동 안내`,
+      title: '운동 안내',
+      target: '주동근',
+      spine: '척추',
+      joint: '관절',
+      steps: ['시작 자세', '동작', '주의점'],
+      legend: '빨강은 주로 쓰는 근육, 초록은 지켜야 할 자세, 파란 점선은 움직임 궤적이에요.',
+      figure: (name: string) => `${name} 시작과 끝 자세 그림`,
+      start: '시작',
+      end: '끝',
+      youtube: 'YouTube에서 영상 보기',
+      none: '이 운동은 그림 안내가 아직 없어요. 영상으로 자세를 확인해 보세요.',
+      source: '안내는 YouTube 첫 번째 검색 영상을 바탕으로 정리했어요.',
+    },
   },
+  exerciseGuides: EXERCISE_GUIDES_KO,
   generated: {
     warmup: '워밍업',
     work: (round: number) => `운동 ${round}`,
