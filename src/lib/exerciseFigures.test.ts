@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DICTIONARIES } from '../i18n'
-import { FIGURE_IDS, figureFor, figureLayers, phaseAt, poseAt, traceOf } from './exerciseFigures'
+import { FIGURE_IDS, figureFor, figureLayers, phaseAt, poseAt, traceOf, viewBox } from './exerciseFigures'
 import { guideFor } from './exerciseGuide'
 import { BUILT_IN_STRENGTH_PROGRAMS } from './programs'
 
@@ -60,6 +60,54 @@ describe('exercise form figures', () => {
       expect(layers.guide.some((shape) => shape.c === 'fig-trace'), id).toBe(true)
       const points = layers.body.flatMap((shape) => shape.t === 'line' ? [shape.a, shape.b] : shape.t === 'circle' ? [shape.p] : [])
       expect(points.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y)), id).toBe(true)
+    }
+  })
+
+  it.each(FIGURE_IDS)('%s keeps the head and joints in frame throughout the movement', (id) => {
+    const fig = figureFor(id)!
+    const [x, y, width, height] = viewBox(fig).split(' ').map(Number)
+    for (let frame = 0; frame <= 100; frame++) {
+      for (const [name, [px, py]] of Object.entries(poseAt(fig, frame / 100))) {
+        const margin = name === 'head' ? 9 : 3
+        if (px - margin < x || py - margin < y || px + margin > x + width || py + margin > y + height) {
+          throw new Error(`${id}: ${name} leaves the view at ${frame}%`)
+        }
+      }
+    }
+  })
+
+  it('stacks the wrist over the elbow at the rack and clears the face without a forward swing', () => {
+    const press = figureFor('d1-ohp')!, start = press.keys[0]
+    expect(start.hand[0]).toBeCloseTo(start.elbow[0])
+    for (let i = 0; i <= 100; i++) {
+      const p = poseAt(press, i / 100)
+      expect(p.hand[0]).toBeLessThanOrEqual(start.hand[0])
+      expect(dist(p.hand, p.head)).toBeGreaterThan(16.5) // head and plate radii
+    }
+    const end = press.keys[1]
+    expect(Math.abs(end.hand[0] - end.shoulder[0])).toBeLessThan(1)
+  })
+
+  it('keeps contact points through the curl and hinge, not just at the endpoints', () => {
+    const curl = figureFor('d4-cable-crunch')!, hinge = figureFor('d2-hyperext')!
+    for (let i = 0; i <= 100; i++) {
+      const p = poseAt(curl, i / 100), h = poseAt(hinge, i / 100)
+      expect(dist(p.hand, p.head)).toBeCloseTo(dist(curl.keys[0].hand, curl.keys[0].head))
+      expect(dist(p.hand, p.head)).toBeLessThan(9)
+      expect(p.hip).toEqual(curl.keys[0].hip)
+      expect(dist(h.hand, h.spine)).toBeCloseTo(dist(hinge.keys[0].hand, hinge.keys[0].spine))
+    }
+  })
+
+  it('labels the actual reverse-crunch hip angle and distinguishes support from a neutral spine', () => {
+    const rev = figureFor('d2-rev-crunch')!
+    const hip = figureLayers(rev, rev.keys[0], 0).guide
+    expect(hip.some(s => s.c.includes('fig-joint-angle'))).toBe(true)
+    expect(hip.some(s => s.t === 'text' && s.s === '90°')).toBe(true)
+    for (const id of FIGURE_IDS) {
+      const fig = figureFor(id)!, guides = figureLayers(fig, fig.keys[0], 0).guide
+      expect(guides.some(s => s.c.includes('fig-contact-band'))).toBe(fig.spine === 'supported')
+      if (fig.joint.kind === 'angle') expect(guides.some(s => s.c.includes('fig-joint-angle')), id).toBe(true)
     }
   })
 

@@ -1,8 +1,13 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useT } from '../i18n'
 import { figureLayers, phaseAt, poseAt, traceOf, viewBox, type Figure, type Shape } from '../lib/exerciseFigures'
 
-function reducedMotion() {
-  return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const motionQuery = '(prefers-reduced-motion: reduce)'
+const reducedMotion = () => window.matchMedia?.(motionQuery).matches ?? false
+function subscribeMotion(onChange: () => void) {
+  const query = window.matchMedia?.(motionQuery)
+  query?.addEventListener('change', onChange)
+  return () => query?.removeEventListener('change', onChange)
 }
 
 function ShapeEl({ s }: { s: Shape }) {
@@ -26,7 +31,10 @@ function Frame({ fig, t, trace }: { fig: Figure; t: number; trace: ReturnType<ty
 /** C + E: animated silhouette with highlighted muscles; static start/end frames when motion is reduced. */
 export function ExerciseFigure({ fig, label, startLabel, endLabel }: { fig: Figure; label: string; startLabel: string; endLabel: string }) {
   const trace = useMemo(() => traceOf(fig), [fig])
-  const [still] = useState(reducedMotion)
+  const tx = useT().strength.guide
+  const systemStill = useSyncExternalStore(subscribeMotion, reducedMotion, () => true)
+  const [mode, setMode] = useState<'motion' | 'compare' | null>(null)
+  const still = mode ? mode === 'compare' : systemStill
   const [t, setT] = useState(0)
   useEffect(() => {
     if (still) return
@@ -36,15 +44,17 @@ export function ExerciseFigure({ fig, label, startLabel, endLabel }: { fig: Figu
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
   }, [still])
-  if (still) {
-    return <div className="exercise-figure exercise-figure-still" role="img" aria-label={label}>
-      {([0, 1] as const).map((k) => <figure key={k}>
+  return <div className={`form-demonstration${fig.view === 'front' && fig.only ? ' form-overhead' : ''}`}>
+    <div className="form-mode" role="group" aria-label={tx.figureMode}>
+      <button type="button" aria-pressed={!still} onClick={() => setMode('motion')}>{tx.playMotion}</button>
+      <button type="button" aria-pressed={still} onClick={() => setMode('compare')}>{tx.comparePoses}</button>
+    </div>
+    <div className={`exercise-figure${still ? ' exercise-figure-still' : ''}`} role="img" aria-label={label}>
+      {still ? ([0, 1] as const).map((k) => <figure key={k}>
         <svg viewBox={viewBox(fig)} className="fig" aria-hidden="true"><Frame fig={fig} t={k} trace={trace} /></svg>
         <figcaption>{k === 0 ? startLabel : endLabel}</figcaption>
-      </figure>)}
+      </figure>) : <svg viewBox={viewBox(fig)} className="fig" aria-hidden="true"><Frame fig={fig} t={t} trace={trace} /></svg>}
     </div>
-  }
-  return <div className="exercise-figure" role="img" aria-label={label}>
-    <svg viewBox={viewBox(fig)} className="fig" aria-hidden="true"><Frame fig={fig} t={t} trace={trace} /></svg>
+    {fig.view === 'front' && fig.only && <p className="form-view-label">{tx.overheadView}</p>}
   </div>
 }

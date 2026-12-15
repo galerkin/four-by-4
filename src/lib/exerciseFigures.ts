@@ -10,7 +10,11 @@ export type View = 'side' | 'front'
 export type Zone = 'frontDelt' | 'sideDelt' | 'upperChest' | 'chest' | 'lats' | 'upperBack' | 'lowerBack' | 'abs'
   | 'biceps' | 'triceps' | 'forearm' | 'glutes' | 'quads' | 'hamstrings' | 'calves'
 export type SpineMode = 'neutral' | 'flexion' | 'supported'
-export type JointCueKind = 'angle' | 'pin' | 'align'
+type JointCue = { at: string } & (
+  | { kind: 'angle'; between: [string, string]; measure?: 'start' | 'end' | 'both' }
+  | { kind: 'pin' }
+  | { kind: 'align'; dir: number; phase?: 'start' | 'end' }
+)
 
 interface Bone { id: string; from: string; to: string; len: number; w: number; layer: 'far' | 'body' | 'near' | 'hidden' }
 
@@ -61,22 +65,24 @@ export type Prop =
   | { k: 'dumbbell'; at: string; bone: string; z?: 'back' | 'front' }
 type PropClass = 'gear' | 'fill' | 'pad' | 'cable' | 'plate' | 'floor'
 
-export interface FigureSpec {
+export type FigureSpec = {
   view: View
   box?: readonly [number, number, number, number]
   poses: [PoseSpec, Partial<PoseSpec> & { a: Record<string, number> }]
   lin?: string[]
+  /** Intermediate position for a guided bar or machine handle. */
+  via?: { joint: string; t: number; at: Pt }
   ik?: [string, string, string][]
   zones: Zone[]
   /** Front view: highlight only this side (single-arm work). */
   only?: 'L' | 'R'
   trace: string
   props: Prop[]
-  spine: SpineMode
-  joint: { at: string; kind: JointCueKind; labels?: [string, string]; dir?: number }
-}
+  joint: JointCue
+  backInset?: true
+} & ({ spine: 'neutral' | 'flexion' } | { spine: 'supported'; contact: [Anchor, Anchor] })
 
-export interface Figure extends FigureSpec {
+export type Figure = FigureSpec & {
   bones: Bone[]
   keys: [Joints, Joints]
   angles: [Record<string, number>, Record<string, number>]
@@ -171,6 +177,10 @@ export function poseAt(fig: Figure, t: number): Joints {
   const root = fig.poses[0].root
   const seed: Record<string, Pt> = { [root]: lerp(fig.roots[0], fig.roots[1], t) }
   for (const j of fig.lin ?? []) seed[j] = lerp(k0[j], k1[j], t)
+  const via = fig.via
+  if (via) seed[via.joint] = t <= via.t
+    ? lerp(k0[via.joint], via.at, t / via.t)
+    : lerp(via.at, k1[via.joint], (t - via.t) / (1 - via.t))
   const mids = new Set((fig.ik ?? []).map(([mid]) => mid))
   // First pass: grow from anchors without crossing IK joints.
   const blocked = fig.bones.filter((bone) => !mids.has(bone.from) && !mids.has(bone.to))
@@ -249,7 +259,10 @@ function zoneShapes(fig: Figure, pos: Joints, zone: Zone): Shape[] {
     const bone = boneById(fig, boneId)
     if (!bone || !pos[bone.from] || !pos[bone.to]) return null
     const off = side * Math.max(0, bone.w / 2 - w / 2 + .4)
-    return { t: 'line', a: boneAt(fig, pos, boneId, t0, off), b: boneAt(fig, pos, boneId, t1, off), w, c: 'fig-target' }
+    const a = boneAt(fig, pos, boneId, t0, off), b = boneAt(fig, pos, boneId, t1, off)
+    const axis = unit(sub(b, a)), normal: Pt = [-axis[1], axis[0]]
+    const mid = lerp(a, b, .5), belly = mul(normal, w)
+    return { t: 'path', d: `M ${pt(a)} Q ${pt(add(mid, belly))} ${pt(b)} Q ${pt(sub(mid, belly))} ${pt(a)} Z`, w: 0, c: 'fig-target fig-muscle' }
   }
   const blob = (p: Pt | undefined, r: number): Shape | null => p ? { t: 'circle', p, r, c: 'fig-target-fill' } : null
   if (fig.view === 'front') {
@@ -297,8 +310,16 @@ function arc(center: Pt, a: Pt, b: Pt, r: number): string {
 
 function guideShapes(fig: Figure, pos: Joints, t: number): Shape[] {
   const out: Shape[] = []
-  // Spine: a green line along the back of the torso (follows the curl for flexion).
-  if (fig.view === 'side') {
+  // A hatched strip marks the actual support, not a second neutral-spine line.
+  if (fig.spine === 'supported') {
+    const [a, b] = fig.contact.map((anchor) => resolve(fig, pos, anchor))
+    const axis = unit(sub(b, a)), normal: Pt = [-axis[1], axis[0]]
+    out.push({ t: 'line', a, b, w: 5, c: 'fig-contact-band fig-spine-supported' })
+    for (const s of [.1, .3, .5, .7, .9]) {
+      const p = lerp(a, b, s), tick = add(mul(normal, 2.5), mul(axis, 1.4))
+      out.push({ t: 'line', a: sub(p, tick), b: add(p, tick), w: 1.4, c: 'fig-guide' })
+    }
+  } else if (fig.view === 'side') {
     const inset = TORSO_W(fig) / 2 + 2.4
     const pts = [boneAt(fig, pos, 'lumbar', .05, -inset), boneAt(fig, pos, 'lumbar', 1, -inset), boneAt(fig, pos, 'thoracic', .95, -inset)]
     out.push({ t: 'path', d: `M ${pt(pts[0])} L ${pt(pts[1])} L ${pt(pts[2])}`, w: 1.9, c: `fig-guide fig-spine-${fig.spine}` })
@@ -314,21 +335,19 @@ function guideShapes(fig: Figure, pos: Joints, t: number): Shape[] {
   const j = fig.joint, c = pos[j.at]
   if (c) {
     if (j.kind === 'angle') {
-      const incoming = fig.bones.find((bone) => bone.to === j.at && bone.layer !== 'hidden' && pos[bone.from])
-      const outgoing = fig.bones.find((bone) => bone.from === j.at && bone.layer !== 'hidden' && pos[bone.to])
-      if (incoming && outgoing) {
-        out.push({ t: 'path', d: arc(c, pos[incoming.from], pos[outgoing.to], 8), w: 1.8, c: 'fig-guide' })
-        const label = j.labels ? (t < .2 ? j.labels[0] : t > .8 ? j.labels[1] : '') : ''
-        if (label) {
-          const bis = unit(add(unit(sub(pos[incoming.from], c)), unit(sub(pos[outgoing.to], c))))
-          out.push({ t: 'text', p: sub(c, mul(len(bis) ? bis : [0, -1], 14)), s: label, c: 'fig-guide-text' })
-        }
+      const [a, b] = j.between.map((joint) => pos[joint])
+      out.push({ t: 'path', d: arc(c, a, b, 8), w: 1.8, c: 'fig-guide fig-joint-angle' })
+      if ((t === 0 && (j.measure === 'start' || j.measure === 'both')) || (t === 1 && (j.measure === 'end' || j.measure === 'both'))) {
+        const va = unit(sub(a, c)), vb = unit(sub(b, c))
+        const degrees = Math.round(Math.acos(Math.max(-1, Math.min(1, va[0] * vb[0] + va[1] * vb[1]))) * 180 / Math.PI)
+        const bis = unit(add(va, vb))
+        out.push({ t: 'text', p: sub(c, mul(len(bis) ? bis : [0, -1], 14)), s: `${degrees}°`, c: 'fig-guide-text' })
       }
     } else if (j.kind === 'pin') {
       out.push({ t: 'circle', p: c, r: 6.2, c: 'fig-guide-ring' })
       out.push({ t: 'circle', p: c, r: 1.6, c: 'fig-guide-dot' })
-    } else {
-      const d = dir(j.dir ?? 90)
+    } else if (!j.phase || (j.phase === 'start' ? t === 0 : t === 1)) {
+      const d = dir(j.dir)
       out.push({ t: 'line', a: add(c, mul(d, -26)), b: add(c, mul(d, 26)), w: 1.5, c: 'fig-guide fig-guide-dash' })
       out.push({ t: 'circle', p: c, r: 4.2, c: 'fig-guide-ring' })
     }
@@ -340,6 +359,9 @@ export function figureLayers(fig: Figure, pos: Joints, t: number, trace?: Pt[]):
   const layers: Layers = { back: propShapes(fig, pos, 'back'), body: [], target: [], guide: [], front: propShapes(fig, pos, 'front') }
   const limb = (bone: Bone, cls: string) => {
     if (bone.layer === 'hidden' || !pos[bone.from] || !pos[bone.to] || fig.angles[0][bone.id] === undefined) return
+    if (bone.layer === 'near' && /^(upper|fore)/.test(bone.id)) {
+      layers.body.push({ t: 'line', a: pos[bone.from], b: pos[bone.to], w: bone.w + 2.6, c: 'fig-arm-edge' })
+    }
     layers.body.push({ t: 'line', a: pos[bone.from], b: pos[bone.to], w: bone.w + 1.4, c: cls })
   }
   for (const bone of fig.bones.filter((b) => b.layer === 'far')) limb(bone, 'fig-body fig-far')
@@ -350,6 +372,11 @@ export function figureLayers(fig: Figure, pos: Joints, t: number, trace?: Pt[]):
   const neck = boneById(fig, 'neck')!
   layers.body.push({ t: 'line', a: pos.shoulder, b: lerp(pos.shoulder, pos.head, .6), w: neck.w + 1, c: 'fig-body' })
   layers.body.push({ t: 'circle', p: pos.head, r: 9, c: 'fig-head' })
+  if (fig.view === 'side') {
+    const facing = frontNormal(fig, pos, 'neck')
+    const nose = add(pos.head, mul(facing, 10.8))
+    layers.body.push({ t: 'line', a: pos.head, b: nose, w: 3, c: 'fig-body' })
+  }
   for (const bone of fig.bones.filter((b) => b.layer === 'near')) limb(bone, 'fig-body')
   for (const zone of fig.zones) layers.target.push(...zoneShapes(fig, pos, zone))
   if (trace && trace.length > 1) layers.guide.push({ t: 'path', d: `M ${trace.map(pt).join(' L ')}`, w: 1.8, c: 'fig-trace' })
@@ -380,23 +407,34 @@ export const viewBox = (fig: Figure) => (fig.box ?? [0, -22, 120, 182]).join(' '
 
 const FLOOR = (y = 151): Prop => ({ k: 'line', a: [4, y], b: [116, y], w: 1.5, c: 'floor' })
 
+// Keep the grip beside the face throughout the curl: the head and bent arms
+// rotate together with the rib cage, rather than swinging independently.
+const ropeHold = (thoracic: number) => ({ thoracic, neck: thoracic + 8, upper: thoracic + 78, fore: thoracic - 29 })
+
+const ropeFrom = (pulley: Pt): Prop[] => [
+  { k: 'line', a: pulley, b: 'hand', w: 1.2, c: 'cable' },
+  { k: 'line', a: { mix: [pulley, 'hand', .85] }, b: 'hand', w: 3, c: 'gear', z: 'front' },
+  { k: 'circle', at: 'hand', r: 2.6, c: 'plate', z: 'front' },
+]
+
 const SPECS = {
   'd1-ohp': {
-    view: 'side', trace: 'hand', zones: ['frontDelt', 'triceps', 'upperBack'], spine: 'neutral',
-    joint: { at: 'elbow', kind: 'angle', labels: ['45°', ''] },
+    view: 'side', trace: 'hand', zones: ['frontDelt', 'triceps'], spine: 'neutral',
+    via: { joint: 'hand', t: .72, at: [73, 8] }, ik: [['elbow', 'shoulder', 'hand']],
+    joint: { at: 'elbow', kind: 'align', dir: 90, phase: 'start' },
     poses: [
-      { root: 'ankle', at: [60, 147], a: { neck: -98, upper: 72, fore: -78 } },
-      { a: { neck: -84, upper: -88, fore: -90 } },
+      { root: 'ankle', at: [60, 147], a: { neck: -110, upper: 42, fore: -90 } },
+      { a: { neck: -90, upper: -88, fore: -91 } },
     ],
     props: [FLOOR(), { k: 'circle', at: 'hand', d: [1, -2], r: 7.5, c: 'plate', z: 'front' }],
   },
   'd1-pullup': {
-    view: 'side', box: [0, -38, 120, 182], trace: 'shoulder', zones: ['lats', 'biceps'], spine: 'neutral',
+    view: 'side', box: [0, -48, 120, 199], trace: 'shoulder', zones: ['lats', 'biceps'], spine: 'neutral',
     lin: ['shoulder'], ik: [['elbow', 'hand', 'shoulder']],
     joint: { at: 'elbow', kind: 'align', dir: 100 },
     poses: [
-      { root: 'hand', at: [60, -10], a: { fore: -90, upper: -84, lumbar: -95, neck: -78, thigh: 80, shin: 115, foot: 75 } },
-      { a: { upper: 70, thoracic: -100, neck: -75 } },
+      { root: 'hand', at: [60, -10], a: { fore: -80, upper: -75, lumbar: -95, neck: -96, thigh: 85, shin: 115, foot: 72 } },
+      { a: { upper: 80, fore: -63 } },
     ],
     props: [
       { k: 'line', a: [36, -10], b: [84, -10], w: 1.4, c: 'gear' },
@@ -408,16 +446,16 @@ const SPECS = {
   'd1-dip': {
     view: 'side', trace: 'shoulder', zones: ['chest', 'frontDelt', 'triceps'], spine: 'neutral',
     lin: ['shoulder'], ik: [['elbow', 'hand', 'shoulder']],
-    joint: { at: 'elbow', kind: 'angle', labels: ['', '90°'] },
+    joint: { at: 'elbow', kind: 'angle', between: ['shoulder', 'hand'], measure: 'end' },
     poses: [
       { root: 'hand', at: [60, 72], a: { fore: 90, upper: 90, lumbar: -80, neck: -70, thigh: 95, shin: 150, foot: 120 } },
-      { a: { fore: 72, upper: 162, lumbar: -68, neck: -55, thigh: 100 } },
+      { a: { fore: 72, upper: 162 } },
     ],
-    props: [FLOOR(), { k: 'line', a: [60, 75], b: [60, 151], w: 2.6, c: 'gear' }, { k: 'circle', at: [60, 72], r: 3.4, c: 'fill' }],
+    props: [FLOOR(), { k: 'line', a: [60, 75], b: [60, 151], w: 2.6, c: 'gear' }, { k: 'line', a: [45, 73], b: [75, 73], w: 3.6, c: 'gear' }],
   },
   'd1-lat-raise': {
     view: 'front', trace: 'elbowR', zones: ['sideDelt'], spine: 'supported',
-    joint: { at: 'elbowR', kind: 'align', dir: 0 },
+    contact: [[60, 61], [60, 85]], joint: { at: 'elbowR', kind: 'align', dir: 0, phase: 'end' },
     poses: [
       { root: 'hip', at: [60, 100], a: { upperL: 100, foreL: 100, upperR: 80, foreR: 80, thighL: 95, shinL: 92, thighR: 85, shinR: 88 }, s: { foreL: .45, foreR: .45, thighL: .35, thighR: .35 } },
       { a: { upperL: 182, upperR: -2 } },
@@ -437,12 +475,12 @@ const SPECS = {
     ],
     props: [
       FLOOR(), { k: 'rect', x: 2, y: 24, w: 8, h: 127, c: 'fill' }, { k: 'circle', at: [10, 88], r: 3, c: 'gear' },
-      { k: 'line', a: [10, 88], b: 'hand', w: 1.2, c: 'cable' }, { k: 'circle', at: 'hand', r: 2.4, c: 'fill', z: 'front' },
+      ...ropeFrom([10, 88]),
     ],
   },
   'd1-preacher': {
     view: 'side', trace: 'hand', zones: ['biceps'], spine: 'neutral',
-    joint: { at: 'elbow', kind: 'angle', labels: ['', '<90°'] },
+    joint: { at: 'elbow', kind: 'angle', between: ['shoulder', 'hand'] },
     poses: [
       { root: 'elbow', at: [78, 80], a: { upper: 45, thoracic: -70, lumbar: -80, neck: -65, thigh: 5, shin: 92, foot: 5, fore: 50 } },
       { a: { fore: -70 } },
@@ -456,7 +494,7 @@ const SPECS = {
   'd2-bss': {
     view: 'side', trace: 'hip', zones: ['quads', 'glutes'], spine: 'neutral',
     lin: ['hip', 'ankle2', 'toe2'], ik: [['knee', 'ankle', 'hip'], ['knee2', 'hip', 'ankle2']],
-    joint: { at: 'knee', kind: 'angle' },
+    joint: { at: 'knee', kind: 'angle', between: ['hip', 'ankle'] },
     poses: [
       { root: 'ankle', at: [78, 148], a: { shin: 86.2, thigh: 64.3, thigh2: 99.8, shin2: 185, foot2: 182.6, lumbar: -82, neck: -84, upper: 87, fore: 89, foot: 9.5 } },
       { a: { shin: 105.2, thigh: 5.7, thigh2: 113.8, shin2: 238, lumbar: -78, neck: -83.7, upper: 88.5, fore: 88.5 } },
@@ -468,11 +506,11 @@ const SPECS = {
     ],
   },
   'd2-hyperext': {
-    view: 'side', trace: 'shoulder', zones: ['lowerBack', 'glutes', 'hamstrings'], spine: 'neutral',
+    view: 'side', box: [4, 24, 138, 140], trace: 'shoulder', zones: ['glutes', 'hamstrings'], spine: 'neutral',
     joint: { at: 'hip', kind: 'pin' },
     poses: [
-      { root: 'ankle', at: [18, 130], a: { shin: 135, thigh: 135, foot: 45, lumbar: -45, neck: -45, upper: 150, fore: 15 } },
-      { a: { lumbar: 70, neck: 75, upper: -95, fore: 130 } },
+      { root: 'ankle', at: [18, 130], a: { shin: 135, thigh: 135, foot: 45, lumbar: -45, neck: -45, upper: 152, fore: 28 } },
+      { a: { lumbar: 28, neck: 28, upper: 225, fore: 101 } },
     ],
     props: [
       { k: 'line', a: [30, 159], b: [72, 159], w: 1.5, c: 'floor' },
@@ -484,7 +522,7 @@ const SPECS = {
   },
   'd2-leg-ext': {
     view: 'side', trace: 'ankle', zones: ['quads'], spine: 'supported',
-    joint: { at: 'knee', kind: 'angle', labels: ['90°', '180°'] },
+    contact: [[40, 96], [34, 61]], joint: { at: 'knee', kind: 'angle', between: ['hip', 'ankle'], measure: 'start' },
     poses: [
       { root: 'hip', at: [50, 100], a: { lumbar: -100, neck: -92, upper: 100, fore: 55, thigh: 0, shin: 90, foot: -5 } },
       { a: { shin: 3, foot: -85 } },
@@ -499,22 +537,22 @@ const SPECS = {
   },
   'd2-calf': {
     view: 'side', trace: 'ankle', zones: ['calves'], spine: 'neutral',
-    joint: { at: 'ankle', kind: 'angle' },
+    joint: { at: 'ankle', kind: 'angle', between: ['knee', 'toe'] },
     poses: [
       { root: 'toe', at: [72, 140], a: { foot: -20, shin: 90, thigh: 90, lumbar: -90, neck: -92, upper: 120, fore: -60 } },
-      { a: { foot: 40, shin: 92 } },
+      { a: { foot: 40, shin: 86 } },
     ],
     props: [
-      FLOOR(), { k: 'rect', x: 64, y: 141, w: 28, h: 10, c: 'fill' }, { k: 'line', a: [52, -18], b: [52, 151], w: 1.8, c: 'gear' },
+      FLOOR(), { k: 'rect', x: 66, y: 142, w: 28, h: 9, c: 'fill' }, { k: 'line', a: [57, -18], b: [57, 151], w: 1.8, c: 'gear' },
       { k: 'circle', at: 'shoulder', d: [-4, -2], r: 3.2, c: 'fill', z: 'front' },
     ],
   },
   'd2-rev-crunch': {
-    view: 'side', trace: 'hip', zones: ['abs'], spine: 'flexion',
-    joint: { at: 'hip', kind: 'angle', labels: ['90°', ''] },
+    view: 'side', box: [0, 27, 132, 131], trace: 'hip', zones: ['abs'], spine: 'flexion',
+    joint: { at: 'hip', kind: 'angle', between: ['shoulder', 'knee'], measure: 'start' },
     poses: [
-      { root: 'shoulder', at: [30, 74], a: { thoracic: 209, lumbar: 209, neck: 209, upper: 225, fore: 250, thigh: -61, shin: 70, foot: 10 } },
-      { a: { thoracic: 212, lumbar: 160, thigh: -100, shin: 10, foot: -40 } },
+      { root: 'shoulder', at: [30, 74], a: { thoracic: 209, lumbar: 209, neck: 209, upper: 225, fore: 250, thigh: -61, shin: 29, foot: 5 } },
+      { a: { thoracic: 212, lumbar: 160, thigh: -100, shin: -10, foot: -34 } },
     ],
     props: [
       FLOOR(), { k: 'line', a: [4, 68.7], b: [100, 122], w: 6, c: 'pad' },
@@ -524,7 +562,7 @@ const SPECS = {
   },
   'd3-lying-raise': {
     view: 'front', box: [16, 30, 146, 124], trace: 'handR', zones: ['sideDelt'], only: 'R', spine: 'supported',
-    joint: { at: 'elbowR', kind: 'angle' },
+    contact: [[46, 88], [91, 88]], joint: { at: 'elbowR', kind: 'angle', between: ['shR', 'handR'] },
     poses: [
       { root: 'hip', at: [92, 100], a: { lumbar: 180, upperR: 25, foreR: 35, upperL: 15, foreL: 10, thighL: 2, shinL: 0, footL: 0, thighR: -2, shinR: 0, footR: 0 }, s: { footL: .6, footR: .6 } },
       { a: { upperR: -80, foreR: -70 } },
@@ -537,26 +575,29 @@ const SPECS = {
   },
   'd3-row': {
     view: 'side', trace: 'elbow', zones: ['lats', 'upperBack'], spine: 'supported',
-    joint: { at: 'elbow', kind: 'align', dir: 0 },
+    contact: [{ bone: 'thoracic', t: .25, off: 9 }, { bone: 'thoracic', t: .95, off: 9 }],
+    backInset: true, joint: { at: 'elbow', kind: 'align', dir: 0 },
+    via: { joint: 'hand', t: .5, at: [64, 78] }, ik: [['elbow', 'shoulder', 'hand']],
     poses: [
-      { root: 'hip', at: [40, 112], a: { lumbar: -85, neck: -85, thigh: 5, shin: 90, foot: 5, upper: 0, fore: 0 } },
-      { a: { upper: 160, fore: 10 } },
+      { root: 'hip', at: [40, 112], a: { lumbar: -85, neck: -85, thigh: 5, shin: 90, foot: 5, upper: 16, fore: 12 } },
+      { a: { upper: 140, fore: 3 } },
     ],
     props: [
       FLOOR(), { k: 'rect', x: 24, y: 116, w: 32, h: 5, c: 'fill' }, { k: 'line', a: [40, 121], b: [40, 151], w: 2.6, c: 'gear' },
       { k: 'line', a: { bone: 'thoracic', t: .25, off: 10.5 }, b: { bone: 'thoracic', t: .95, off: 10.5 }, w: 6, c: 'pad' },
       { k: 'line', a: [62, 92], b: [64, 151], w: 2.4, c: 'gear' },
-      { k: 'line', a: [100, 18], b: 'hand', w: 2.4, c: 'gear', z: 'front' },
-      { k: 'circle', at: { mix: [[100, 18], 'hand', .45] }, r: 7, c: 'plate', z: 'front' },
+      { k: 'line', a: [58, 20], b: 'hand', w: 2.4, c: 'gear', z: 'front' },
+      { k: 'circle', at: { mix: [[58, 20], 'hand', .45] }, r: 7, c: 'plate', z: 'front' },
       { k: 'circle', at: 'hand', r: 2.6, c: 'fill', z: 'front' },
     ],
   },
   'd3-incline': {
     view: 'side', trace: 'hand', zones: ['upperChest', 'frontDelt', 'triceps'], spine: 'supported',
-    joint: { at: 'elbow', kind: 'align', dir: 90 },
+    contact: [[53, 115], [22, 89]], joint: { at: 'elbow', kind: 'align', dir: 90, phase: 'start' },
+    lin: ['hand'], ik: [['elbow', 'shoulder', 'hand']],
     poses: [
-      { root: 'hip', at: [64, 112], a: { lumbar: -140, neck: -140, thigh: 10, shin: 100, foot: 5, upper: 120, fore: -80 } },
-      { a: { upper: -80, fore: -85 } },
+      { root: 'hip', at: [64, 112], a: { lumbar: -140, neck: -140, thigh: 10, shin: 100, foot: 5, upper: 60, fore: -90 } },
+      { a: { upper: -84, fore: -96 } },
     ],
     props: [
       FLOOR(), { k: 'line', a: [58, 119], b: [14, 82], w: 7, c: 'pad' }, { k: 'rect', x: 52, y: 117, w: 30, h: 5, c: 'fill' },
@@ -565,7 +606,7 @@ const SPECS = {
     ],
   },
   'd3-incline-curl': {
-    view: 'side', trace: 'hand', zones: ['biceps'], spine: 'supported',
+    view: 'side', trace: 'hand', zones: ['biceps'], spine: 'supported', contact: [[50, 110], [28, 72]],
     joint: { at: 'elbow', kind: 'pin' },
     poses: [
       { root: 'hip', at: [62, 112], a: { lumbar: -120, neck: -115, thigh: 10, shin: 100, foot: 5, upper: 90, fore: 90 } },
@@ -574,15 +615,15 @@ const SPECS = {
     props: [
       FLOOR(), { k: 'line', a: [54, 117], b: [24, 64], w: 7, c: 'pad' }, { k: 'rect', x: 50, y: 115, w: 32, h: 5, c: 'fill' },
       { k: 'line', a: [62, 120], b: [62, 151], w: 2.4, c: 'gear' }, { k: 'line', a: [36, 88], b: [42, 151], w: 2.4, c: 'gear' },
-      { k: 'circle', at: 'hand', r: 4.6, c: 'plate', z: 'front' },
+      { k: 'dumbbell', at: 'hand', bone: 'fore' },
     ],
   },
   'd3-lying-tri': {
-    view: 'side', trace: 'hand', zones: ['triceps'], spine: 'supported',
+    view: 'side', box: [-12, 45, 134, 111], trace: 'hand', zones: ['triceps'], spine: 'supported', contact: [[30, 115], [76, 115]],
     joint: { at: 'elbow', kind: 'pin' },
     poses: [
-      { root: 'hip', at: [76, 107], a: { lumbar: 180, neck: 182, thigh: 15, shin: 95, foot: 0, upper: -108, fore: -108 } },
-      { a: { fore: 160 } },
+      { root: 'hip', at: [76, 107], a: { lumbar: 180, neck: 182, thigh: 15, shin: 95, foot: 0, upper: -120, fore: -120 } },
+      { a: { fore: 172 } },
     ],
     props: [
       FLOOR(148.5), { k: 'rect', x: 6, y: 115, w: 84, h: 6, c: 'fill' },
@@ -593,9 +634,10 @@ const SPECS = {
   'd4-pendulum': {
     view: 'side', trace: 'hip', zones: ['quads', 'glutes'], spine: 'supported',
     lin: ['hip'], ik: [['knee', 'ankle', 'hip']],
-    joint: { at: 'knee', kind: 'angle', labels: ['', '≈90°'] },
+    contact: [{ bone: 'lumbar', t: .08, off: -8 }, { bone: 'thoracic', t: .98, off: -8 }],
+    joint: { at: 'knee', kind: 'angle', between: ['hip', 'ankle'], measure: 'end' },
     poses: [
-      { root: 'ankle', at: [96, 146], a: { shin: 55, thigh: 45, foot: -2.4, lumbar: -135, neck: -132, upper: 60, fore: -80 } },
+      { root: 'ankle', at: [96, 146], a: { shin: 55, thigh: 45, foot: -11, lumbar: -135, neck: -132, upper: 60, fore: -80 } },
       { a: { shin: 100, thigh: 5 } },
     ],
     props: [
@@ -608,7 +650,8 @@ const SPECS = {
   },
   'd4-leg-curl': {
     view: 'side', trace: 'ankle', zones: ['hamstrings'], spine: 'supported',
-    joint: { at: 'knee', kind: 'align', dir: 90 },
+    contact: [{ bone: 'lumbar', t: .12, off: -9 }, { bone: 'thoracic', t: .95, off: -9 }],
+    joint: { at: 'knee', kind: 'pin' },
     poses: [
       { root: 'hip', at: [48, 100], a: { lumbar: -105, neck: -95, upper: 95, fore: 30, thigh: 0, shin: 10, foot: -80 } },
       { a: { shin: 105, foot: -10 } },
@@ -617,16 +660,17 @@ const SPECS = {
       FLOOR(), { k: 'rect', x: 26, y: 104, w: 56, h: 6, c: 'fill' }, { k: 'line', a: [52, 110], b: [52, 151], w: 2.6, c: 'gear' },
       { k: 'line', a: { bone: 'lumbar', t: .05, off: -9 }, b: { bone: 'thoracic', t: 1, off: -9 }, w: 6, c: 'pad' },
       { k: 'line', a: { bone: 'thigh', t: .55, off: 7.5 }, b: { bone: 'thigh', t: .92, off: 7.5 }, w: 6, c: 'pad' },
+      { k: 'circle', at: 'knee', r: 3.1, c: 'gear', z: 'front' },
       { k: 'line', a: 'knee', b: { bone: 'shin', t: .9, off: -5 }, w: 2.2, c: 'gear', z: 'front' },
       { k: 'circle', at: { bone: 'shin', t: .9, off: -5 }, r: 4.5, c: 'pad', z: 'front' },
     ],
   },
   'd4-pulldown': {
-    view: 'side', trace: 'hand', zones: ['lats', 'triceps'], spine: 'neutral',
-    joint: { at: 'elbow', kind: 'pin' },
+    view: 'side', trace: 'hand', zones: ['lats'], spine: 'neutral',
+    joint: { at: 'elbow', kind: 'angle', between: ['shoulder', 'hand'] },
     poses: [
-      { root: 'ankle', at: [44, 147], a: { shin: 85, thigh: 100, lumbar: -70, neck: -65, upper: -30, fore: -28 } },
-      { a: { upper: 80, fore: 82 } },
+      { root: 'ankle', at: [44, 147], a: { shin: 85, thigh: 100, lumbar: -70, neck: -65, upper: -36, fore: -50 }, s: { upper: 1.23, fore: 1.23 } },
+      { a: { upper: 112, fore: 98 } },
     ],
     props: [
       FLOOR(), { k: 'rect', x: 110, y: -18, w: 8, h: 169, c: 'fill' }, { k: 'circle', at: [110, -8], r: 3, c: 'gear' },
@@ -637,7 +681,7 @@ const SPECS = {
     view: 'side', trace: 'hand', zones: ['biceps', 'forearm'], spine: 'neutral',
     joint: { at: 'elbow', kind: 'pin' },
     poses: [
-      { root: 'ankle', at: [60, 147], a: { neck: -90, upper: 92, fore: 90 } },
+      { root: 'ankle', at: [60, 147], a: { neck: -90, upper: 92, fore: 90 }, s: { upper: 1.22, fore: 1.22 } },
       { a: { fore: -80 } },
     ],
     props: [FLOOR(), { k: 'dumbbell', at: 'hand', bone: 'fore' }],
@@ -651,19 +695,19 @@ const SPECS = {
     ],
     props: [
       FLOOR(), { k: 'rect', x: 104, y: -18, w: 8, h: 169, c: 'fill' }, { k: 'circle', at: [104, -8], r: 3, c: 'gear' },
-      { k: 'line', a: [104, -8], b: 'hand', w: 1.2, c: 'cable' }, { k: 'circle', at: 'hand', r: 2.4, c: 'fill', z: 'front' },
+      ...ropeFrom([104, -8]),
     ],
   },
   'd4-cable-crunch': {
     view: 'side', trace: 'shoulder', zones: ['abs'], spine: 'flexion',
     joint: { at: 'hip', kind: 'pin' },
     poses: [
-      { root: 'knee', at: [50, 146], a: { thigh: 90, shin: 180, foot: 195, lumbar: -80, neck: -75, upper: -50, fore: 200 } },
-      { a: { lumbar: -30, thoracic: 45, neck: 85, upper: 175, fore: 30 } },
+      { root: 'knee', at: [46, 146], a: { thigh: 90, shin: 180, foot: 180, lumbar: -93, ...ropeHold(-70) } },
+      { a: { lumbar: -54, ...ropeHold(14) } },
     ],
     props: [
       FLOOR(), { k: 'rect', x: 110, y: -18, w: 8, h: 169, c: 'fill' }, { k: 'circle', at: [110, -8], r: 3, c: 'gear' },
-      { k: 'line', a: [110, -8], b: 'hand', w: 1.2, c: 'cable' }, { k: 'circle', at: 'hand', r: 2.4, c: 'fill', z: 'front' },
+      ...ropeFrom([110, -8]),
     ],
   },
 } satisfies Record<string, FigureSpec>

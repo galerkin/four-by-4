@@ -5,6 +5,7 @@ import { guideFor } from '../lib/exerciseGuide'
 import type { StrengthExercise } from '../lib/programs'
 import { exerciseYoutubeUrl } from '../lib/strength'
 import { ExerciseFigure } from './ExerciseFigure'
+import rowBack from '../assets/row-back.svg'
 import { Modal } from './Modal'
 
 export function ExerciseGuideSheet({ exercise, programId, returnFocusTo, onClose }: {
@@ -16,7 +17,11 @@ export function ExerciseGuideSheet({ exercise, programId, returnFocusTo, onClose
   return <Modal className="strength-modal exercise-guide-sheet" title={exercise.name} subtitle={tx.title} returnFocusTo={returnFocusTo} onClose={onClose}>
     {guide ? <>
       <ExerciseFigure fig={guide.fig} label={tx.figure(exercise.name)} startLabel={tx.start} endLabel={tx.end} />
-      <p className="guide-legend">{tx.legend}</p>
+      <p className="guide-legend">{tx.legend}{guide.fig.spine === 'supported' && ` ${tx.padContact}`}</p>
+      {guide.fig.backInset && <figure className="guide-back-map">
+        <img src={rowBack} width="128" height="102" alt="" />
+        <figcaption><strong>{tx.backMap}</strong><ol><li>{tx.upperBack}</li><li>{tx.lats}</li></ol></figcaption>
+      </figure>}
       <dl className="guide-cues">
         <div className="guide-cue guide-cue-target"><dt>{tx.target}</dt><dd>{guide.text.target}</dd></div>
         <div className="guide-cue guide-cue-form"><dt>{tx.spine}</dt><dd>{guide.text.spine}</dd></div>
