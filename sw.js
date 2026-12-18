@@ -1,6 +1,6 @@
 /* Generated at build time. */
-const VERSION = "1c656126d9bb5035";
-const ASSETS = ["apple-touch-icon.png","assets/index--Hn19VEc.css","assets/index-DR7bz5Gp.js","assets/manrope-latin-wght-normal-DHIcAJRg.woff2","assets/oswald-latin-wght-normal-CzS3kehr.woff2","favicon.svg","icons/icon-192.png","icons/icon-512.png","index.html","manifest.webmanifest"];
+const VERSION = "62a03c9eb9573de3";
+const ASSETS = ["apple-touch-icon.png","assets/index-BIiOxuQ0.js","assets/index-CQfteqC7.css","assets/manrope-latin-wght-normal-DHIcAJRg.woff2","assets/oswald-latin-wght-normal-CzS3kehr.woff2","favicon.svg","icons/icon-192.png","icons/icon-512.png","index.html","manifest.webmanifest"];
 const PREFIX = 'four-by-four:' + self.registration.scope + ':';
 const CACHE = PREFIX + VERSION;
 const assetURLs = ASSETS.map(path => new URL(path, self.registration.scope).href);
