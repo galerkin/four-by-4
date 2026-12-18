@@ -20,7 +20,7 @@ import { parseLibrary, saveToLibrary } from './lib/library'
 import { DICTIONARIES, I18nContext, setLanguage } from './i18n'
 import { localizeProgram, NORWEGIAN_PROGRAM, type IntervalProgram, type Program } from './lib/programs'
 import { consumeRestCue, restCueKey } from './lib/strength'
-import { readPreferences, readStored, useStorageAvailable, writeStored } from './lib/storage'
+import { DEFAULT_PREFERENCES, readPreferences, readStored, useStorageAvailable, writeStored } from './lib/storage'
 
 type DialogState =
   | { type: 'settings' | 'guide' | 'install' | 'history' | 'library' }
@@ -183,7 +183,7 @@ export default function App() {
     </div>
     {toast && <div className="toast" role="status"><Check size={17} /><span>{toast}</span><button className="icon-button" onClick={() => setToast('')} aria-label={text.app.closeToast}><X size={16} /></button></div>}
     {pwa.updateReady && <div className="update-notice" role="status"><p>{text.app.updateReady}</p><div><button className="primary-button" disabled={busy || dialog !== null} onClick={pwa.update}>{text.app.update}</button><button className="text-button" onClick={pwa.dismiss}>{text.app.later}</button></div></div>}
-    {dialog?.type === 'settings' && <SettingsDialog preferences={preferences} onClose={closeDialog} onSave={(value) => { if (value.sound) unlockAudio(); setPreferences(value); setDialog(null); setToast(DICTIONARIES[value.language].app.settingsSaved) }} />}
+    {dialog?.type === 'settings' && <SettingsDialog preferences={preferences} storageAvailable={storageAvailable} onClose={closeDialog} onChange={(patch) => { if (patch.sound) unlockAudio(); setPreferences((previous) => ({ ...previous, ...patch })) }} onReset={() => { if (DEFAULT_PREFERENCES.sound) unlockAudio(); setPreferences({ ...DEFAULT_PREFERENCES }) }} />}
     {dialog?.type === 'guide' && <GuideDialog onClose={closeDialog} />}
     {dialog?.type === 'install' && <InstallDialog onClose={closeDialog} />}
     {dialog?.type === 'history' && <HistoryDialog history={workout.history} onClear={() => dispatch({ type: 'clearHistory', now: Date.now() })} onClose={closeDialog} />}

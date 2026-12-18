@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { maximumHeartRate, heartRateRange, parseProfile, readPreferences, readStored, writeStored } from './storage'
+import { DEFAULT_PREFERENCES, heartRateRange, isDefaultPreferences, maximumHeartRate, parseProfile, readPreferences, readStored, writeStored } from './storage'
 import { newId } from './ids'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -32,6 +32,12 @@ describe('defensive browser persistence', () => {
   it('normalizes malformed preferences without trusting imported data', () => {
     vi.stubGlobal('localStorage', { getItem: () => JSON.stringify({ profile: { method: 'age', value: 12 }, sound: 'yes', keepAwake: false, fill: 'spiral', language: 'fr' }) })
     expect(readPreferences()).toEqual({ profile: null, sound: true, keepAwake: false, fill: 'sweep', language: 'ko', weightUnit: 'kg' })
+  })
+  it('detects whether preferences match defaults', () => {
+    expect(isDefaultPreferences({ ...DEFAULT_PREFERENCES })).toBe(true)
+    expect(isDefaultPreferences({ ...DEFAULT_PREFERENCES, weightUnit: 'lb' })).toBe(false)
+    expect(isDefaultPreferences({ ...DEFAULT_PREFERENCES, language: 'en' })).toBe(false)
+    expect(isDefaultPreferences({ ...DEFAULT_PREFERENCES, profile: { method: 'age', value: 35 } })).toBe(false)
   })
   it('generates IDs over non-secure LAN HTTP without randomUUID', () => {
     vi.stubGlobal('crypto', { getRandomValues: (array: Uint8Array) => array.fill(7) })

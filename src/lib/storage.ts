@@ -55,6 +55,24 @@ export interface Preferences {
 export type FillStyle = 'sweep' | 'circle'
 export const parseFillStyle = (value: unknown): FillStyle => (value === 'circle' ? 'circle' : 'sweep')
 
+export const DEFAULT_PREFERENCES: Readonly<Preferences> = Object.freeze({
+  profile: null,
+  sound: true,
+  keepAwake: true,
+  fill: 'sweep',
+  language: 'ko',
+  weightUnit: 'kg',
+})
+
+export function isDefaultPreferences(preferences: Preferences): boolean {
+  return preferences.profile === null
+    && preferences.sound === DEFAULT_PREFERENCES.sound
+    && preferences.keepAwake === DEFAULT_PREFERENCES.keepAwake
+    && preferences.fill === DEFAULT_PREFERENCES.fill
+    && preferences.language === DEFAULT_PREFERENCES.language
+    && preferences.weightUnit === DEFAULT_PREFERENCES.weightUnit
+}
+
 export function parseProfile(value: unknown): HeartProfile | null {
   if (!isRecord(value) || !Number.isInteger(value.value)) return null
   if (value.method === 'age' && Number(value.value) >= 18 && Number(value.value) <= 100) return { method: 'age', value: Number(value.value) }
@@ -64,8 +82,15 @@ export function parseProfile(value: unknown): HeartProfile | null {
 
 export function readPreferences(): Preferences {
   const data = readStored('preferences')
-  if (!isRecord(data)) return { profile: null, sound: true, keepAwake: true, fill: 'sweep', language: 'ko', weightUnit: 'kg' }
-  return { profile: parseProfile(data.profile), sound: typeof data.sound === 'boolean' ? data.sound : true, keepAwake: typeof data.keepAwake === 'boolean' ? data.keepAwake : true, fill: parseFillStyle(data.fill), language: parseLanguage(data.language), weightUnit: data.weightUnit === 'lb' ? 'lb' : 'kg' }
+  if (!isRecord(data)) return { ...DEFAULT_PREFERENCES }
+  return {
+    profile: parseProfile(data.profile),
+    sound: typeof data.sound === 'boolean' ? data.sound : DEFAULT_PREFERENCES.sound,
+    keepAwake: typeof data.keepAwake === 'boolean' ? data.keepAwake : DEFAULT_PREFERENCES.keepAwake,
+    fill: parseFillStyle(data.fill),
+    language: parseLanguage(data.language),
+    weightUnit: data.weightUnit === 'lb' ? 'lb' : DEFAULT_PREFERENCES.weightUnit,
+  }
 }
 
 export function maximumHeartRate(profile: HeartProfile): number {

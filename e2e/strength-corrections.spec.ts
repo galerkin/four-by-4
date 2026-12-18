@@ -49,7 +49,7 @@ async function history(page: Page) { await page.getByRole('button', { name: /^(�
 async function setUnit(page: Page, unit: 'kg' | 'lb') {
   await page.getByRole('button', { name: /^(개인 설정|Settings)$/ }).click()
   await page.getByRole('group', { name: /무게 단위|Weight unit/ }).getByRole('button', { name: unit, exact: true }).click()
-  await page.getByRole('button', { name: /^(설정 저장|Save settings)$/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: /^(닫기|Close)$/ }).click()
 }
 async function noOverlap(page: Page) {
   await expect(toast(page)).toBeVisible()

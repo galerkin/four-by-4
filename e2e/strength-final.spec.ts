@@ -99,7 +99,7 @@ test('English built-in flow covers paused screens, confirmations, library and se
   await page.getByRole('button', { name: 'Settings', exact: true }).click()
   await page.getByRole('group', { name: 'Weight unit' }).getByRole('button', { name: 'lb', exact: true }).click()
   await axe(page)
-  await page.getByRole('button', { name: 'Save settings', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
   await page.getByRole('button', { name: /^D2 / }).click()
   await expect(page.locator('.strength-summary')).toHaveText('5 exercises · 16 sets · about 37 min')
   await axe(page)

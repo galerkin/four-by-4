@@ -119,7 +119,7 @@ test('calculates optional targets and persists preferences without measuring hea
   await page.getByLabel('나이 (만)').fill('40')
   await expect(page.locator('.preview-value')).toContainText('153–171')
   await page.getByRole('switch', { name: /구간 전환 알림음/ }).uncheck()
-  await page.getByRole('button', { name: '설정 저장' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: '닫기', exact: true }).click()
   await expect(page.locator('.stage-goal')).toContainText('목표 108–126 bpm · 추정')
   await expect(page.getByRole('button', { name: '알림음 켜기' })).toHaveAttribute('aria-pressed', 'false')
   await page.getByRole('button', { name: '운동 시작', exact: true }).click()

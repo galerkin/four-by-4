@@ -37,10 +37,10 @@ test('switches the whole app to English and back, keeping the choice after reloa
   await page.clock.resume()
   expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([])
   await page.getByRole('dialog').getByRole('button', { name: '한국어', exact: true }).click()
-  await page.getByRole('button', { name: 'Save settings' }).click()
   await expect(page.locator('html')).toHaveAttribute('lang', 'ko')
+  await expect(page.getByRole('dialog').getByRole('heading', { name: '내 페이스에 맞게' })).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: '닫기', exact: true }).click()
   await expect(page.getByRole('button', { name: '운동 시작', exact: true })).toBeVisible()
-  await expect(page.getByText('내 페이스에 맞게 설정했어요.')).toBeVisible()
 })
 
 test('English library, editor and history read naturally', async ({ page }) => {
